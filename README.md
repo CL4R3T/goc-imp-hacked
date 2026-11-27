@@ -27,10 +27,15 @@ docs/      使用说明、机制解析和预览
 
 ## 开发与验证
 
-需要 Node.js 20 或以上版本。构建、CLI 和 `npm test` 只使用 Node.js；运行浏览器测试时安装开发依赖和测试浏览器：
+需要 Node.js 20 或以上版本。构建、预测 CLI 和 `npm test` 只使用 Node.js；自动核对及浏览器测试需要安装开发依赖：
 
 ```sh
 npm install
+```
+
+仅运行浏览器测试时，还需安装测试浏览器：
+
+```sh
 npx playwright install chromium
 ```
 
@@ -41,6 +46,10 @@ npx playwright install chromium
 | `npm run test:browser` | 验证面板交互、状态更新和只读行为 |
 | `npm run check` | 构建并运行全部测试 |
 | `npm run verify:game` | 默认从 `artifacts/index-D3Hxht5Z.js` 提取规则，对照验证 1,000 个种子。也可传入已核对的 v0.31.0 或 v0.31.1 主包，需安装开发依赖 |
+| `npm run audit:game -- "新版主包路径"` | 自动匹配新版规则、依赖、调用及可识别写入路径，生成分项报告；无需维护新版变量名，需安装开发依赖 |
+| `npm run test:audit` | 验证自动匹配、变化拦截、未知输入和报告；不需要浏览器 |
+
+新版文件可直接用 `npm run audit:game -- "D:\Downloads\index-new.js"` 核对。[自动核对使用说明](docs/game-build-audit.md)包含报告解读和退出码。该工具只检查本地主包，不执行游戏或修改兼容白名单；独立页面分块和真实状态接入仍需另行确认。
 
 CLI 示例：
 
@@ -57,5 +66,6 @@ npm run predict -- examples/event.json artifacts/prediction-example-result.json
 - [面板安装和使用](docs/userscript.md)
 - [Impossible 机制解析](docs/game-mechanics.md)
 - [已知 seed 的预测原理](docs/seed-prediction.md)
+- [游戏主包规则自动核对](docs/game-build-audit.md)
 
 游戏版本与内置规则版本不一致时，脚本默认停止预测并提示核对。使用构造数据进行了验证，尚未在用户真实游戏存档上实测。
