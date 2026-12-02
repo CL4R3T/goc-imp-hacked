@@ -11,7 +11,7 @@ let lastAutoId=null,lastDBRead=0,dbBusy=false,dbSnapshot=null,uiMessage='',drag=
 let detectedBuild=null,previewEvent=null,lastVisibleEventId=null,panelPosition=null;
 const host=document.createElement('div');
 host.id=HOST_ID;
-host.style.cssText='display:none;position:fixed;right:18px;bottom:18px;z-index:2147483646;width:106px;max-width:calc(100vw - 20px);font:13px system-ui,sans-serif;color-scheme:dark;';
+host.style.cssText='position:fixed;right:18px;bottom:18px;z-index:2147483646;width:106px;max-width:calc(100vw - 20px);font:13px system-ui,sans-serif;color-scheme:dark;';
 const shadow=host.attachShadow({mode:'open'});
 shadow.innerHTML=`<style>
 :host{all:initial;font:13px/1.5 system-ui,sans-serif;color:#e9eef6;color-scheme:dark}*{box-sizing:border-box}
@@ -254,7 +254,6 @@ function setPanelOpen(open){
   }
   if(!open||collapsed)Object.assign(host.style,open&&panelPosition?panelPosition:{left:'auto',top:'auto',right:'18px',bottom:'18px'});
   collapsed=!open;
-  host.style.display='';
   body.hidden=collapsed;
   shadow.querySelector('.panel').hidden=collapsed;
   shadow.querySelector('.launcher').hidden=!collapsed;

@@ -6,7 +6,7 @@
 
 **安装脚本**：如果你已安装Tampermonkey，可以通过[最新发布版](https://github.com/CL4R3T/goc-imp-hacked/releases/latest/download/goc-impossible-predictor.user.js)直接安装。
 
-平时隐藏入口；打开 Impossible 事件时自动展开预测面板，关闭面板后右下角保留 **Imp 预测** 按钮，点击可重新展开。
+首次打开游戏主界面时，右下角就会显示 **Imp 预测** 按钮，点击即可展开预测面板。进入 Impossible 事件时面板会自动展开，关闭面板后按钮会再次显示。
 
 面板显示失败轮次、最终等级、来源及转盘结果；每个小游戏的最高 Mega 和结算方式；所有可获得的新卡及其加成模式、加成大小、对应最高 Mega 和结算方式；目标币种所需关闭的最少扇区组合。只读取和计算，不自动执行游戏操作或修改存档。
 

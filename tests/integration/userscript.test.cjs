@@ -47,9 +47,9 @@ async function attach(page,initial){
     const text=()=>panel.locator('.body').innerText();
     const openTools=async()=>{await panel.locator('[data-import]').evaluate(el=>el.open=true);};
     assert.equal(await panel.locator('.panel').isVisible(),false);
-    assert.equal(await panel.locator('.launcher').isVisible(),false);
+    assert.equal(await panel.locator('.launcher').isVisible(),true);
     await page.waitForTimeout(1100);
-    assert.equal(await panel.isVisible(),false);
+    assert.equal(await panel.locator('.launcher').isVisible(),true);
     await page.evaluate(value=>window.__test.setContext(value),{...state,impossibleEvents:[...state.impossibleEvents,otherEvent]});
     await panel.locator('.outcome').waitFor();
     assert.equal(await panel.locator('.launcher').isVisible(),false);
@@ -214,7 +214,11 @@ async function attach(page,initial){
     const emptyState={impossibleEvents:[],impossibleCards:{},impossibleWheelProgress:[]};
     await attach(emptyPage,emptyState);
     const emptyPanel=emptyPage.locator('#goc-impossible-predictor');
-    assert.equal(await emptyPanel.isVisible(),false);
+    assert.equal(await emptyPanel.locator('.launcher').isVisible(),true);
+    assert.equal(await emptyPanel.locator('.panel').isVisible(),false);
+    await emptyPanel.locator('.launcher').click();
+    assert.match(await emptyPanel.locator('.body').innerText(),/没有可预测的事件/);
+    await emptyPanel.locator('[data-action="collapse"]').click();
     await emptyPage.evaluate(value=>{window.__test.setContext(value);window.__GOC_IMPOSSIBLE_PREDICTOR_V1__.refresh();},state);
     assert.equal(await emptyPanel.locator('.panel').isVisible(),true);
     await emptyPage.evaluate(value=>{window.__test.setContext(value);window.__GOC_IMPOSSIBLE_PREDICTOR_V1__.refresh();},emptyState);
@@ -246,7 +250,7 @@ async function attach(page,initial){
       tested:['compact failure-round/final-level summary','default direct and wheel currencies',
         'maximum Mega with precise stop instructions','all distinct new cards with bonus modes and percentages',
         'maximum Mega per new card and correct stop instructions','targeted Shiny bonus and unknown ownership',
-        'minimum wheel removal per target','hidden launcher until live event opens',
+        'minimum wheel removal per target','launcher visible and usable before first live event',
         'automatic active-event and preview opening','dismissal survives polling',
         'automatic collapse on active-event and preview exit','manual reopening after event exit',
         'dragged panel position restored and closed launcher anchored bottom-right','current-event following',
