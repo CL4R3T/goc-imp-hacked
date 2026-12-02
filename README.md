@@ -4,7 +4,7 @@
 
 当前脚本 **v1.1.2** 适配游戏 **v0.31.2**（`index-D3Hxht5Z.js`），同时兼容 v0.31.0 和 v0.31.1。支持 Fossil Dig 来源、卡牌加成和转盘，完整收藏为 215 张卡。更早的游戏构建使用不同卡池，默认触发版本核对提示。[v0.31.2 核对记录](docs/v0.31.2-verification.md) · [v0.31.0 规则变化](docs/v0.31.0-adaptation.md)
 
-**安装脚本：**如果你已安装Tampermonkey，可以通过[最新发布版](https://github.com/CL4R3T/goc-imp-hacked/releases/latest/download/goc-impossible-predictor.user.js)直接安装。
+**安装脚本**：如果你已安装Tampermonkey，可以通过[最新发布版](https://github.com/CL4R3T/goc-imp-hacked/releases/latest/download/goc-impossible-predictor.user.js)直接安装。
 
 平时隐藏入口；打开 Impossible 事件时自动展开预测面板，关闭面板后右下角保留 **Imp 预测** 按钮，点击可重新展开。
 
