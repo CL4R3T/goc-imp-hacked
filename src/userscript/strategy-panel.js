@@ -53,8 +53,7 @@ function numericSetting(label, field, value, unit = '', step = 'any') {
 
 function strategyView(state) {
   const s = strategySettings;
-  let html = strategyGroup('决策模式', 'mode', [['manual','默认模式（手动）'], ['auto','帮我决定'], ['choose','亲自决定']]);
-  html += strategyGroup('结算策略', 'ranking', [['value','折算价值'], ['card','新卡优先'], ['mega','Mega 数优先']]);
+  let html = strategyGroup('结算策略', 'ranking', [['value','折算价值'], ['card','新卡优先'], ['mega','Mega 数优先']]);
   if (s.ranking === 'value') html += numericSetting('每张新卡折合', 'cardValue', s.cardValue, 'Mega');
   html += strategyGroup('转盘策略', 'wheel', [['target','指定币种'], ['weighted','按权重选择']]);
   if (s.wheel === 'target') {
@@ -69,16 +68,22 @@ function strategyView(state) {
   if (Number.isFinite(state?.tokens)) html += '<div class="muted tiny">当前余额 ' + state.tokens +
     ' · 可花 ' + Math.max(0, state.tokens - s.reserve) + ' · 按实际开卡后余额判断</div>';
   if (storageNotice) html += '<div class="warn">' + esc(storageNotice) + '</div>';
-  html += '<div class="box" aria-live="polite">';
+  return strategyGroup('决策模式', 'mode', [['manual','默认模式（手动）'], ['auto','帮我决定'], ['choose','亲自决定']]) + runControls(state) + html;
+}
+
+function runControls(state) {
+  const s = strategySettings;
+  let html = '<section class="box" aria-label="运行策略"><strong>运行策略</strong><div aria-live="polite">';
   if (strategyStatus) html += '<div>' + esc(strategyStatus) + '</div>';
   if (lastReceipt) html += '<div class="tiny good">' + esc(lastReceipt) + '</div>';
   displayedPlans = [];
   if (running) return html + '<div>本批已完成 ' + completed + ' / ' + batchIds.size +
-    '</div><button data-run="stop">停止自动处理</button></div>';
-  if (s.mode === 'manual') return html + '当前为手动模式。</div>';
+    '</div><button data-run="stop">停止自动处理</button></div></section>';
+  if (s.mode === 'manual') return html + '<div>当前为手动模式。</div>选择「帮我决定」或「亲自决定」即可查看可执行方案。' +
+    (panelPage === 'prediction' ? '<div><button data-page="strategy">选择运行模式</button></div>' : '') + '</div></section>';
   try {
     const live = executionState(state, detectedBuild);
-    if (live.activeId || previewEvent) return html + '请先退出当前 Imp，再开始处理 Waiting Room。</div>';
+    if (live.activeId || previewEvent) return html + '请先退出当前 Imp，再开始处理 Waiting Room。</div></section>';
     const plans = roomPlans(live);
     displayedPlans = s.mode === 'auto' ? plans.slice(0, 1) : plans;
     const waiting = live.events.filter(e => !e.chain && (!batchIds || batchIds.has(e.id))).length;
@@ -97,7 +102,7 @@ function strategyView(state) {
   } catch (error) {
     html += '<div class="amber">' + esc(error.message) + '</div>';
   }
-  return html + '</div>';
+  return html + '</div></section>';
 }
 
 async function runStrategy(selected) {
@@ -124,6 +129,8 @@ async function runStrategy(selected) {
       });
       check();
       lastReceipt = receipt;
+      // The claim closed our own event. Keep the panel open for the receipt or next choice.
+      lastVisibleEventId = null;
       completed++;
       const next = roomPlans(executionState())[0];
       if (!next) {

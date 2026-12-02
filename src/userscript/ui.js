@@ -185,7 +185,7 @@ function render(state,event,events,result,config,counts,error){
   const eventsOpen=!!body.querySelector('[data-events][open]');
   const input=body.querySelector('[data-input]')?.value||'';
   if(shadow.activeElement?.matches('textarea'))return;
-  let html='';
+  let html=runControls(state);
   if(!RULES.SUPPORTED_BUILDS.includes(detectedBuild))html+='<div class="warn tiny">'+(detectedBuild?'游戏版本不同，需核对规则。':'未识别游戏版本。')+'<label class="row"><input type="checkbox" data-control="allow" '+(allowUnknown?'checked':'')+'>继续使用已有规则</label></div>';
   if(event)html+='<div class="event" title="'+esc(event.label||event.id)+'">'+esc(event.label||event.id)+'</div>';
   if(state&&state.kind!=='live')html+='<div class="tiny amber">'+esc(state.label)+'</div>';
@@ -241,7 +241,8 @@ function refresh(force=false){
   const counts=state?finalCounts(state.events):{};
   const config=event?configFor(state,event,counts):null;
   const signature=JSON.stringify({kind:state?.kind,events:events.map(e=>[e.id,e.label,!!e.chain?.claimed]),config,
-    counts,follow,showClaimed,wheelTarget,allowUnknown,detectedBuild,uiMessage,error});
+    room:strategySettings.mode==='manual'?null:state?.events.filter(e=>!e.chain),activeId:state?.activeId,
+    strategyStatus,counts,follow,showClaimed,wheelTarget,allowUnknown,detectedBuild,uiMessage,error});
   if(!force&&signature===lastSignature)return;
   let result=null;
   if(config&&(RULES.SUPPORTED_BUILDS.includes(detectedBuild)||allowUnknown)){
@@ -301,7 +302,7 @@ shadow.addEventListener('click',event=>{
   const control=event.target.closest('button');
   if(control?.dataset.page){
     panelPage=control.dataset.page;
-    for(const tab of shadow.querySelectorAll('[data-page]'))tab.setAttribute('aria-pressed',String(tab===control));
+    for(const tab of shadow.querySelectorAll('header [data-page]'))tab.setAttribute('aria-pressed',String(tab.dataset.page===panelPage));
     refresh(true);return;
   }
   if(control?.dataset.setting){
@@ -350,6 +351,8 @@ header.addEventListener('pointermove',event=>{
 });
 header.addEventListener('pointerup',()=>{drag=null;});header.addEventListener('pointercancel',()=>{drag=null;});
 const timer=setInterval(()=>{if(!document.hidden)refresh();},900);
-function onFocus(){refresh(true);}window.addEventListener('focus',onFocus);
+// The first click after tabbing into the browser chrome also focuses the window.
+// Let the strategy page's regular poll refresh it after the click is delivered.
+function onFocus(){if(panelPage==='prediction')refresh();}window.addEventListener('focus',onFocus);
 window[INSTANCE]={version:USERSCRIPT_VERSION,refresh:()=>refresh(true),destroy(){disposed=true;clearInterval(timer);window.removeEventListener('focus',onFocus);host.remove();delete window[INSTANCE];}};
 refresh();

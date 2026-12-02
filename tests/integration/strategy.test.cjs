@@ -87,9 +87,10 @@ async function attach(page, events, balances = {}) {
     const pref = field => panel.locator('[data-pref="'+field+'"]');
     const open = async () => {
       await panel.locator('.launcher').click();
-      await panel.locator('[data-page="strategy"]').click();
+      await panel.locator('header [data-page="strategy"]').click();
     };
-    await open();
+    await panel.locator('.launcher').click();
+    await panel.getByRole('button',{name:'选择运行模式'}).click();
     assert.equal(await button('mode','manual').getAttribute('aria-pressed'),'true');
     await button('mode','choose').click();
     await button('ranking','mega').click();
@@ -132,6 +133,7 @@ async function attach(page, events, balances = {}) {
     await open();
     await button('mode','auto').click();
     assert.deepEqual(await page.evaluate(() => window.actionLog),[]);
+    await panel.locator('[data-page="prediction"]').click();
     await panel.getByRole('button',{name:'开始自动处理'}).click();
     await panel.getByText(/本批已完成，共领取 2 只/).waitFor();
     const log = await page.evaluate(() => window.actionLog);
