@@ -1,6 +1,6 @@
 {
   "name": "goc-imp-hacked",
-  "version": "1.2.1",
+  "version": "1.2.0",
   "private": true,
   "description": "Offline Game of Chance Impossible predictor and Tampermonkey panel",
   "engines": { "node": ">=20" },

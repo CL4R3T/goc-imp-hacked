@@ -1,10 +1,11 @@
 const actionNames = ['startImpossibleChain', 'flipImpossibleChain', 'settleImpossibleChain',
   'openImpossibleReward', 'spinImpossibleCurrency', 'claimImpossibleChain'];
+const executionBuilds = ['index-e-AVHZ57.js', 'index-D3Hxht5Z.js'];
 
 function executionState(state = findLive(), build = findBuild()) {
-  if (manual || build !== EXPECTED_BUILD || state?.kind !== 'live' ||
+  if (manual || !executionBuilds.includes(build) || state?.kind !== 'live' ||
       actionNames.some(name => typeof state.actions[name] !== 'function')) {
-    throw new Error('执行需要已核对的 v0.31.2 游戏实时状态。');
+    throw new Error('执行需要已核对的 v0.31.2 或 v0.31.6 游戏实时状态。');
   }
   if (!state.cards || !Number.isSafeInteger(state.tokens) || !Array.isArray(state.progress)) {
     throw new Error('等待游戏提供收藏、Token 余额和转盘状态。');
