@@ -1,0 +1,194 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {loadPlaywright, browserLaunchOptions, rootPath} = require('../helpers/browser.cjs');
+const r = require('../../src/rules/impossible-rules.cjs');
+const {seed} = require('../../examples/event.json');
+const {chromium} = loadPlaywright();
+const file = name => fs.readFileSync(rootPath(name), 'utf8');
+const fixture = file('tests/fixtures/game-page.html');
+const userscript = file('dist/goc-impossible-predictor.user.js');
+const event = {id:'first', label:'First', seed, seedVersion:1, probability:r.IMPOSSIBLE_THRESHOLD_PERCENT/32, source:'coin'};
+const waiting = [event, {...event,id:'second',label:'Second'}];
+const trophies = [3,4,5,6].map(level => ({id:'trophy'+level,chain:{level,settled:true,claimed:true}}));
+
+async function attach(page, events, balances = {}) {
+  await page.addScriptTag({content:'window.rules=(()=>{const module={};' + file('src/rules/impossible-rules.cjs') +
+    ';return module.exports})();window.replay=(()=>{const module={};const require=()=>rules;' +
+    file('src/core/predict-event.cjs') + ';return module.exports.replayTurn})();'});
+  await page.evaluate(({events,balances}) => {
+    const rules = window.rules;
+    const log = window.actionLog = [];
+    const state = window.game = {
+      impossibleEvents:events, impossibleCards:balances.cards || {}, impossibleSpinCurrency:balances.tokens || 0,
+      impossibleWheelProgress:rules.WHEEL_SOURCES.map(source => ({source,eligible:true})),
+      activeImpossibleEvent:null,
+      startImpossibleChain(id, game) {
+        log.push(['start',id,game]);
+        const e = state.impossibleEvents.find(e => e.id === id);
+        e.chain = rules.startOrResumeEvent(e,game).chain;
+        state.activeImpossibleEvent = e;
+      },
+      flipImpossibleChain(call) {
+        log.push(['flip',call]);
+        const e = state.activeImpossibleEvent;
+        e.chain = window.replay(e.chain,call).chain;
+      },
+      settleImpossibleChain() {
+        log.push(['settle']);
+        state.activeImpossibleEvent.chain.settled = true;
+      },
+      openImpossibleReward() {
+        log.push(['card']);
+        const c = state.activeImpossibleEvent.chain;
+        const draw = rules.drawCard(state.impossibleCards,c.game,c.level,rules.cardRandom(c.seed));
+        c.card = draw.id;
+        c.cardWasNew = draw.isNew;
+        state.impossibleCards[draw.id] = (state.impossibleCards[draw.id] || 0) + 1;
+        state.impossibleSpinCurrency += draw.spin;
+      },
+      spinImpossibleCurrency(indices) {
+        log.push(['spin',indices,state.impossibleSpinCurrency]);
+        const c = state.activeImpossibleEvent.chain;
+        c.spunSegment = rules.chooseWheelSegment(indices,rules.wheelRandom(c.seed),
+          state.impossibleWheelProgress.filter(x => x.eligible).map(x => rules.WHEEL_SOURCES.indexOf(x.source)));
+        c.spun = true;
+        c.payoutSource = rules.WHEEL_SOURCES[c.spunSegment];
+        state.impossibleSpinCurrency -= indices.length;
+      },
+      claimImpossibleChain() {
+        const c = state.activeImpossibleEvent.chain;
+        log.push(['claim',c.cardWasNew,rules.payoutSource(c),rules.totalMegas(c)]);
+        c.claimed = true;
+        state.activeImpossibleEvent = null;
+        if (!state.impossibleEvents.some(e => e.id === 'arrival')) {
+          state.impossibleEvents.push({...events[0],id:'arrival',chain:null});
+        }
+      },
+    };
+    const provider = {memoizedProps:{value:state}};
+    const root = {child:provider}; root.stateNode={current:root};
+    document.querySelector('#root').__reactContainer$fixture=root;
+  }, {events,balances});
+  await page.addScriptTag({content:userscript});
+}
+
+(async () => {
+  const browser = await chromium.launch(browserLaunchOptions(chromium));
+  try {
+    const page = await browser.newPage({viewport:{width:390,height:844}});
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('**/*', route => route.fulfill({contentType:'text/html',body:fixture}));
+    await page.goto('https://gameofchance.xyz/');
+    const room = [...waiting,...trophies];
+    await attach(page, room);
+    const panel = page.locator('#goc-impossible-predictor');
+    const button = (field,value) => panel.locator('[data-setting="'+field+'"][value="'+value+'"]');
+    const pref = field => panel.locator('[data-pref="'+field+'"]');
+    const open = async () => {
+      await panel.locator('.launcher').click();
+      await panel.locator('[data-page="strategy"]').click();
+    };
+    await open();
+    assert.equal(await button('mode','manual').getAttribute('aria-pressed'),'true');
+    await button('mode','choose').click();
+    await button('ranking','mega').click();
+    await panel.locator('[data-weights] summary').click();
+    for (const [field,value] of [['tokenCost','2.5'],['weight-fossil','1.75'],['reserve','3']]) {
+      await pref(field).fill(value); await pref(field).press('Tab');
+    }
+    await button('wheel','target').click();
+    await pref('target').selectOption('dart');
+    await button('ranking','value').click();
+    await pref('cardValue').fill('125'); // Reload while the edited field still has focus.
+    await page.reload();
+    await attach(page, room);
+    await open();
+    assert.equal(await button('mode','choose').getAttribute('aria-pressed'),'true');
+    assert.equal(await pref('target').inputValue(),'dart');
+    assert.equal(await pref('reserve').inputValue(),'3');
+    assert.equal(await pref('cardValue').inputValue(),'125');
+    await button('wheel','weighted').click();
+    await panel.locator('[data-weights] summary').click();
+    assert.equal(await pref('weight-fossil').inputValue(),'1.75');
+    assert.equal(await pref('tokenCost').inputValue(),'2.5');
+    assert.equal(await panel.locator('.body').evaluate(el => el.scrollWidth<=el.clientWidth),true);
+    assert.deepEqual(await page.evaluate(() => window.actionLog),[]);
+    await button('wheel','target').click();
+    await button('ranking','mega').click();
+    const rows = panel.locator('.candidate');
+    assert.ok(await rows.count() > 1 && await rows.count() <= 5);
+    // The player explicitly chooses a lower ranked card. Only that event runs.
+    const chosen = await rows.nth(1).locator('strong').innerText();
+    await rows.nth(1).getByRole('button').click();
+    await panel.getByText(/等待选择下一只/).waitFor();
+    assert.equal(await page.evaluate(() => window.actionLog.filter(x=>x[0]==='claim').length),1);
+    assert.ok((await panel.locator('.good').innerText()).includes(chosen.split('新卡 ')[1]));
+    assert.ok(!(await rows.allInnerTexts()).some(text => text.includes('arrival')));
+    // A fresh batch after reload, with duplicate rewards funding a paid Roll.
+    const cards = Object.fromEntries(require('../helpers/cards.cjs').map(card => [card.id,1]));
+    await page.reload();
+    await attach(page,room,{cards,tokens:2});
+    await open();
+    await button('mode','auto').click();
+    assert.deepEqual(await page.evaluate(() => window.actionLog),[]);
+    await panel.getByRole('button',{name:'开始自动处理'}).click();
+    await panel.getByText(/本批已完成，共领取 2 只/).waitFor();
+    const log = await page.evaluate(() => window.actionLog);
+    assert.deepEqual(log.filter(x=>x[0]==='start').map(x=>x[1]),['first','second']);
+    assert.equal(log.filter(x=>x[0]==='card').length,2);
+    assert.equal(log.filter(x=>x[0]==='spin').length,2);
+    assert.ok(log.filter(x=>x[0]==='spin').every(x => x[1].length === 1 && x[2]-1>=3));
+    assert.ok(log.filter(x=>x[0]==='claim').every(x => !x[1] && x[2]==='dart'));
+    // Interrupt after start. A different active event must never receive the next action.
+    await page.evaluate(() => {
+      const original=window.game.startImpossibleChain;
+      window.game.startImpossibleChain=(...args)=>{
+        original(...args);
+        window.game.activeImpossibleEvent=window.game.impossibleEvents[0];
+      };
+    });
+    await panel.getByRole('button',{name:'开始自动处理'}).click();
+    await panel.getByText(/已暂停/).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.actionLog.at(-1).slice(0,2)),['start','arrival']);
+    // The first event naturally loses on turn one. Its new card changes the best
+    // route for an identical second event under the new-card-first preference.
+    await page.reload();
+    const twins = waiting.map(e => ({...e,seed:r.encodeSeed(3)}));
+    await attach(page,[...twins,...trophies]);
+    await open();
+    await button('ranking','card').click();
+    await panel.getByRole('button',{name:'开始自动处理'}).click();
+    await panel.getByText(/本批已完成，共领取 2 只/).waitFor();
+    const twinsLog = await page.evaluate(() => window.actionLog);
+    assert.deepEqual(twinsLog.slice(0,4).map(x=>x[0]),['start','flip','card','claim']);
+    assert.deepEqual(twinsLog.filter(x=>x[0]==='claim').map(x=>x[1]),[true,true]);
+    assert.equal(twinsLog.filter(x=>x[0]==='spin').length,0);
+    // Return control to the player between two actions.
+    await page.evaluate(() => {
+      const original=window.game.startImpossibleChain;
+      window.game.startImpossibleChain=(...args)=>{
+        original(...args);
+        setTimeout(()=>document.querySelector('#goc-impossible-predictor').shadowRoot
+          .querySelector('[data-setting="mode"][value="manual"]').click(),0);
+      };
+    });
+    await panel.getByRole('button',{name:'开始自动处理'}).click();
+    await panel.getByText('当前为手动模式。').waitFor();
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(()=>window.actionLog.at(-1)[0]),'start');
+    // Unsupported builds cannot trigger actions even with a saved automatic mode.
+    await page.reload();
+    await attach(page,room);
+    await page.evaluate(()=>{document.scripts[0].src='/assets/index-unknown.js';});
+    await open();
+    await button('mode','auto').click();
+    await panel.getByText(/执行需要已核对/).waitFor();
+    assert.equal(await panel.locator('[data-run]').count(),0);
+    assert.deepEqual(await page.evaluate(()=>window.actionLog),[]);
+    assert.deepEqual(errors,[]);
+    console.log('Strategy browser tests passed: persistence, manual selection, batch, paid Roll, reserve and interruption.');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {console.error(error);process.exitCode=1;});

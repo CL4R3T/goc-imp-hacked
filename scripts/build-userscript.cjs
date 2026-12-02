@@ -12,13 +12,18 @@ function browserModule(file){
 const rules=read('src/rules/impossible-rules.cjs');
 const predictor=browserModule('src/core/predict-event.cjs');
 const summary=browserModule('src/core/prediction-summary.cjs');
+const strategy=browserModule('src/core/strategy.cjs')
+  .replace("require('./predict-event.cjs')",'PREDICTOR')
+  .replace("require('./prediction-summary.cjs')",'SUMMARY');
+const strategyPanel=read('src/userscript/strategy-panel.js');
+const runner=read('src/userscript/strategy-runner.js');
 const ui=read('src/userscript/ui.js');
 const header=`// ==UserScript==
 // @name         Game of Chance · Impossible 预测面板
 // @namespace    https://github.com/CL4R3T
 // @author       CL4R3T
 // @version      ${version}
-// @description  本地读取 Impossible 状态，预测逐局收益、抽卡及货币转盘；不修改游戏存档。
+// @description  预测 Impossible 收益，按本地保存的策略完成小游戏、开卡、转盘及领取。
 // @license      MIT
 // @match        https://gameofchance.xyz/*
 // @match        https://*.gameofchance.xyz/*
@@ -34,6 +39,6 @@ const header=`// ==UserScript==
 `;
 const wrap=(name,source)=>`const ${name}=(()=>{const module={exports:{}};\n${source}\nreturn module.exports;})();\n`;
 fs.mkdirSync(rootPath('dist'),{recursive:true});
-const script=header+"(()=>{'use strict';\n"+'const USERSCRIPT_VERSION='+JSON.stringify(version)+';\n'+wrap('RULES',rules)+wrap('PREDICTOR',predictor)+wrap('SUMMARY',summary)+ui+'\n})();\n';
+const script=header+"(()=>{'use strict';\n"+'const USERSCRIPT_VERSION='+JSON.stringify(version)+';\n'+wrap('RULES',rules)+wrap('PREDICTOR',predictor)+wrap('SUMMARY',summary)+wrap('STRATEGY',strategy)+runner+'\n'+strategyPanel+'\n'+ui+'\n})();\n';
 fs.writeFileSync(rootPath('dist/goc-impossible-predictor.user.js'),script);
 console.log('Built dist/goc-impossible-predictor.user.js');

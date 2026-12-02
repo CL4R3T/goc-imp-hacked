@@ -1,4 +1,4 @@
-// Browser adapter and UI. Uses page data only; never calls a game action or writes storage.
+// Prediction reads snapshots. Strategy execution requires a live committed provider.
 const EXPECTED_BUILD=RULES.SUPPORTED_BUILDS[0];
 const INSTANCE='__GOC_IMPOSSIBLE_PREDICTOR_V1__';
 const HOST_ID='goc-impossible-predictor';
@@ -25,7 +25,8 @@ button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid 
 .outcome{font-size:15px;margin:5px 0}.currencies{margin-bottom:10px}.wheel-summary{border-top:1px solid #303747;padding-top:10px;margin-top:9px}.wheel-summary select{width:auto;flex:1}.game-summary{table-layout:fixed}.game-summary th:first-child{width:16%}.game-summary th:nth-child(2){width:31%}.game-summary td{padding:8px 4px;overflow-wrap:anywhere}.game-summary .tiny{line-height:1.55}.new-card{margin-top:7px}.new-card+.new-card{border-top:1px solid #303747;padding-top:7px}
 
 table{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0}th,td{padding:6px 5px;text-align:left;border-bottom:1px solid #303747;vertical-align:top}th{font-size:11px;color:#96a1b2;font-weight:500}details>summary{cursor:pointer;list-style-position:inside;color:#dbe6f6}textarea{min-height:100px;resize:vertical;margin-top:7px}.empty{padding:18px 4px;color:#a8b5c8}.toolbar{margin-top:11px;border-top:1px solid #303747;padding-top:9px}.warn{border:1px solid #79603b;color:#ffd36d;background:#30291c;border-radius:7px;padding:8px;margin:8px 0}.error{white-space:pre-wrap;color:#ffb7bb}.break{overflow-wrap:anywhere}
-</style><button class="launcher" data-action="open" title="打开预测面板，自动读取当前 Impossible 事件">Imp 预测</button><section class="panel" hidden><header><strong>Impossible · 预测</strong><button data-action="refresh" title="刷新读取">↻</button><button data-action="collapse" title="关闭面板">×</button></header><div class="body" hidden><div class="status">正在连接游戏状态…</div></div></section>`;
+fieldset{border:0;margin:0 0 9px;padding:0;min-width:0}legend{font-weight:650;margin:8px 0 5px}.segments{display:flex;gap:4px;flex-wrap:wrap}.segments button{flex:1 0 auto}button[aria-pressed=true]{background:#ffd36d;border-color:#ffd36d;color:#211a0b}.setting-line{display:flex;align-items:center;gap:6px;margin:5px 0}.setting-line input{width:6em;background:#10141e;color:inherit;border:1px solid #414958;border-radius:4px;padding:3px}.setting-line select{width:auto}.weights{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.candidate{padding:8px 0;border-top:1px solid #414958}.candidate button{margin-top:4px}
+</style><button class="launcher" data-action="open" title="打开 Impossible 面板">Imp 预测</button><section class="panel" hidden><header><strong>Impossible</strong><button data-page="prediction" aria-pressed="true">预测</button><button data-page="strategy" aria-pressed="false">策略</button><button data-action="refresh" title="刷新读取">↻</button><button data-action="collapse" title="关闭面板">×</button></header><div class="body" hidden><div class="status">正在连接游戏状态…</div></div></section>`;
 document.documentElement.appendChild(host);
 const body=shadow.querySelector('.body');
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -63,7 +64,7 @@ function findLive(){
   }
   if(!value)return null;
   previewEvent=preview;
-  return {kind:'live',label:'页面实时状态',events:value.impossibleEvents,cards:value.impossibleCards,
+  return {kind:'live',label:'页面实时状态',actions:value,events:value.impossibleEvents,cards:value.impossibleCards,
     tokens:value.impossibleSpinCurrency,activeId:value.activeImpossibleEvent?.id||null,
     progress:Array.isArray(value.impossibleWheelProgress)?value.impossibleWheelProgress:null};
 }
@@ -217,10 +218,23 @@ function refresh(force=false){
   const eventClosed=live&&!visibleEventId&&lastVisibleEventId;
   // A missing live connection alone is not evidence that the player exited the event.
   if(live)lastVisibleEventId=visibleEventId;
-  if(newlyOpened){setPanelOpen(true);return;}
-  if(eventClosed&&!collapsed){setPanelOpen(false);return;}
+  if(newlyOpened&&!running&&panelPage==='prediction'){setPanelOpen(true);return;}
+  if(eventClosed&&!collapsed&&!running&&panelPage==='prediction'){setPanelOpen(false);return;}
+  shadow.querySelector('.launcher').textContent=running?'自动中 '+completed+'/'+batchIds.size:
+    batchIds&&strategySettings.mode==='choose'?'等待选择':'Imp 预测';
   if(collapsed)return;
   snapshot=state;
+  if(panelPage==='strategy'){
+    const room=state?.events.filter(e=>!e.chain);
+    const signature=JSON.stringify([panelPage,detectedBuild,state?.kind,room,state&&finalCounts(state.events),state?.activeId,previewEvent?.id,
+      state?.cards,state?.tokens,state?.progress,live&&actionNames.every(k=>typeof live.actions[k]==='function'),strategyStatus]);
+    if(!force&&(signature===lastSignature||shadow.activeElement?.matches('[data-pref]')))return;
+    const open=body.querySelector('[data-weights]')?.open;
+    body.innerHTML=strategyView(state);
+    if(open&&body.querySelector('[data-weights]'))body.querySelector('[data-weights]').open=true;
+    lastSignature=signature;
+    return;
+  }
   if(!manual && !state && Date.now()-lastDBRead>8000 && !dbBusy)readDatabase();
   if(state?.kind!=='live')previewEvent=null;
   const {event,events}=state?chooseEvent(state):{event:null,events:[]};
@@ -237,8 +251,26 @@ function refresh(force=false){
   if(!shadow.activeElement?.matches('textarea'))lastSignature=signature;
 }
 
+function updatePreference(target){
+  const field=target.dataset.pref;
+  const value=field==='target'?target.value:target.valueAsNumber;
+  if(field!=='target'&&(!target.validity.valid||!Number.isFinite(value)))return false;
+  const weight=field.startsWith('weight-')?field.slice(7):null;
+  if(value!==(weight?strategySettings.weights[weight]:strategySettings[field])){
+    saveStrategy(weight?{weights:{...strategySettings.weights,[weight]:value}}:{[field]:value});
+    lastSignature='';
+  }
+  return true;
+}
+shadow.addEventListener('input',event=>{
+  if(event.target.matches('input[data-pref]')&&!running)updatePreference(event.target);
+});
 shadow.addEventListener('change',event=>{
   const target=event.target;
+  if(target.dataset.pref&&!running){
+    if(!updatePreference(target))target.reportValidity();
+    return;
+  }
   if(!target.matches('[data-control]'))return;
   if(target.dataset.control==='event'){selectedId=target.value;follow=false;wheelTarget=null;}
   if(target.dataset.control==='follow'){follow=target.checked;lastAutoId=null;}
@@ -266,6 +298,26 @@ function setPanelOpen(open){
   }
 }
 shadow.addEventListener('click',event=>{
+  const control=event.target.closest('button');
+  if(control?.dataset.page){
+    panelPage=control.dataset.page;
+    for(const tab of shadow.querySelectorAll('[data-page]'))tab.setAttribute('aria-pressed',String(tab===control));
+    refresh(true);return;
+  }
+  if(control?.dataset.setting){
+    const field=control.dataset.setting;
+    if(strategySettings[field]!==control.value){
+      if(field==='mode')stopStrategy('');
+      saveStrategy({[field]:control.value});
+      refresh(true);
+    }
+    return;
+  }
+  if(control?.dataset.run!==undefined){
+    if(control.dataset.run==='stop'){stopStrategy('已停止，当前 Imp 可手动继续。');refresh(true);}
+    else void runStrategy(displayedPlans[Number(control.dataset.run)]);
+    return;
+  }
   const button=event.target.closest('[data-action]');if(!button)return;
   const action=button.dataset.action;
   if(action==='open'){setPanelOpen(true);return;}
