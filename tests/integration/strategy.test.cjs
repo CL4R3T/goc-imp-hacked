@@ -92,6 +92,9 @@ async function attach(page, events, balances = {}) {
     const detailsEvent = panel.locator('.event');
     await open();
     assert.equal(await panel.locator('.game-summary').isVisible(),true);
+    assert.equal(await panel.locator('.run-main').count(),0);
+    assert.deepEqual(await panel.locator('[data-setting="mode"]').evaluateAll(els => els.map(el => el.value)),
+      ['manual','choose','auto']);
     await picker.selectOption('first');
     assert.equal(await detailsEvent.getAttribute('data-event-id'),'first');
     await picker.selectOption('second');
@@ -103,6 +106,7 @@ async function attach(page, events, balances = {}) {
     assert.equal(await panel.locator('.run-main .run-title').innerText(),'亲自决定');
     await strategyTab.click();
     assert.equal(await panel.locator('[data-setting="mode"]').count(),0);
+    assert.equal(await panel.locator('.run-main').count(),0);
     await button('ranking','mega').click();
     await panel.locator('[data-weights] summary').click();
     for (const [field,value] of [['tokenCost','2.5'],['weight-fossil','1.75'],['reserve','3']]) {
@@ -138,11 +142,14 @@ async function attach(page, events, balances = {}) {
     assert.equal(await panel.locator('.game-summary').isVisible(),true);
     const rows = panel.locator('.candidate');
     assert.ok(await rows.count() > 1 && await rows.count() <= 5);
-    assert.ok((await rows.allInnerTexts()).every(text => text.includes('First')));
+    const currentImp = panel.locator('.choose-summary > :nth-child(2)');
+    assert.equal(await currentImp.innerText(),'当前 Imp：First');
+    assert.equal(await panel.locator('.run-main.box').count(),0);
     await picker.selectOption('second');
     assert.equal(await detailsEvent.getAttribute('data-event-id'),'second');
     assert.ok(await rows.count() > 0);
-    assert.ok((await rows.allInnerTexts()).every(text => text.includes('Second')));
+    assert.equal(await currentImp.innerText(),'当前 Imp：Second');
+    assert.ok((await rows.allInnerTexts()).every(text => !/second/i.test(text)));
     await rows.first().getByRole('button').click();
     assert.equal(await picker.isEnabled(),false);
     assert.equal(await detailsEvent.getAttribute('data-event-id'),'second');
@@ -151,7 +158,7 @@ async function attach(page, events, balances = {}) {
     assert.equal(await detailsEvent.getAttribute('data-event-id'),'first');
     assert.equal(await picker.inputValue(),'first');
     assert.ok(!(await rows.allInnerTexts()).some(text => text.includes('arrival')));
-    assert.ok((await rows.allInnerTexts()).every(text => text.includes('First')));
+    assert.equal(await currentImp.innerText(),'当前 Imp：First');
     await rows.first().getByRole('button').click();
     await panel.getByText(/本批已完成，共领取 2 只/).waitFor();
     // A fresh batch after reload, with duplicate rewards funding a paid Roll.
@@ -164,6 +171,7 @@ async function attach(page, events, balances = {}) {
     await button('mode','auto').click();
     assert.deepEqual(await page.evaluate(() => window.actionLog),[]);
     assert.equal(await panel.locator('.run-main .run-title').innerText(),'帮我决定');
+    assert.equal(await panel.locator('.run-main.box').count(),0);
     assert.equal(await details.count(),0);
     assert.equal(await picker.count(),0);
     const toggles = panel.locator('[data-control="auto-event"]');
@@ -173,7 +181,8 @@ async function attach(page, events, balances = {}) {
     assert.equal(await excludedRow.locator('.imp-source').innerText(),'Fossil Dig');
     assert.equal(await excludedRow.locator('.imp-content').getAttribute('title'),longLabel);
     assert.match(await excludedRow.locator('.imp-content').innerText(),/…$/);
-    assert.match(await excludedRow.locator('.imp-probability').innerText(),/%$/);
+    assert.equal(await excludedRow.locator('.imp-probability').innerText(),
+      (100 / excluded.probability).toLocaleString('en-US', {maximumFractionDigits:0}) + ' 分之一');
     const all = panel.getByLabel('全选待开 Imp');
     await all.click();
     assert.equal(await panel.getByRole('button',{name:'开始自动处理'}).isEnabled(),false);
@@ -224,7 +233,7 @@ async function attach(page, events, balances = {}) {
       };
     });
     await panel.getByRole('button',{name:'开始自动处理'}).click();
-    await panel.getByText('当前为手动模式。').waitFor();
+    await panel.locator('[data-setting="mode"][value="manual"][aria-pressed="true"]').waitFor();
     await page.waitForTimeout(200);
     assert.equal(await page.evaluate(()=>window.actionLog.at(-1)[0]),'start');
     // Unsupported builds cannot trigger actions even with a saved automatic mode.

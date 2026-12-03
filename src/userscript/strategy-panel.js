@@ -87,7 +87,22 @@ function strategyView(state) {
   if (Number.isFinite(state?.tokens)) html += '<div class="muted tiny">当前余额 ' + state.tokens +
     ' · 可花 ' + Math.max(0, state.tokens - s.reserve) + ' · 按实际开卡后余额判断</div>';
   if (storageNotice) html += '<div class="warn">' + esc(storageNotice) + '</div>';
-  return runControls(state, state && chosenImp(state, batchEvents(state))) + html;
+  return html;
+}
+
+function truncateImpContent(text, limit = 48) {
+  const characters = Array.from(text);
+  return characters.length > limit ? characters.slice(0, limit).join('') + '…' : text;
+}
+
+function oneIn(probability) {
+  if (!Number.isFinite(probability) || probability <= 0) return '未知';
+  const denominator = 100 / probability;
+  if (!Number.isFinite(denominator)) return '10^' + (2 - Math.log10(probability)).toFixed(2) + ' 分之一';
+  const formatted = denominator < 1e12
+    ? denominator.toLocaleString('en-US', {maximumFractionDigits: 0})
+    : denominator.toExponential(3);
+  return formatted + ' 分之一';
 }
 
 function automaticChecklist(state) {
@@ -95,34 +110,29 @@ function automaticChecklist(state) {
   if (!events.length) return {html: '', checked: 0};
   const checked = events.filter(event => !excludedImpIds.has(event.id)).length;
   const rows = events.map(event => {
-    const content = event.label || event.id;
-    const characters = Array.from(String(content));
-    const shortContent = characters.length > 48 ? characters.slice(0, 48).join('') + '…' : content;
-    const probability = Number.isFinite(event.probability) ? Number(event.probability.toPrecision(4)) + '%' : '未知';
+    const content = String(event.label || event.id);
     return '<label class="imp-check-row"><input type="checkbox" data-control="auto-event" value="' + esc(event.id) + '"' +
       (excludedImpIds.has(event.id) ? '' : ' checked') + '>' +
       '<span class="imp-source">' + esc(SOURCE_NAMES[event.source] || event.source || '未知来源') + '</span>' +
-      '<span class="imp-content" title="' + esc(content) + '">' + esc(shortContent) + '</span>' +
-      '<span class="mono imp-probability">' + esc(probability) + '</span></label>';
+      '<span class="imp-content" title="' + esc(content) + '">' + esc(truncateImpContent(content)) + '</span>' +
+      '<span class="mono imp-probability">' + oneIn(event.probability) + '</span></label>';
   }).join('');
   return {checked, html: '<label class="row"><input type="checkbox" data-control="auto-all"' +
     (checked === events.length ? ' checked' : checked > 0 ? ' data-partial' : '') +
     '>全选待开 Imp</label><div class="imp-checklist">' + rows + '</div><div>已选 ' + checked + ' / ' + events.length + ' 只</div>'};
 }
 
-function runControls(state, event, primary = false) {
+function runControls(state, event) {
   const s = strategySettings;
-  const title = primary ? (s.mode === 'auto' ? '帮我决定' : '亲自决定') : '运行策略';
-  let html = '<section class="box' + (primary ? ' run-main' : '') + '" aria-label="运行策略">' +
+  displayedPlans = [];
+  if (s.mode === 'manual') return '';
+  const title = s.mode === 'auto' ? '帮我决定' : '亲自决定';
+  let html = '<section class="run-main" aria-label="运行策略">' +
     '<strong class="run-title">' + title + '</strong><div aria-live="polite">';
   if (strategyStatus) html += '<div>' + esc(strategyStatus) + '</div>';
   if (lastReceipt) html += '<div class="tiny good">' + esc(lastReceipt) + '</div>';
-  displayedPlans = [];
   if (running) return html + '<div>本批已完成 ' + completed + ' / ' + batchIds.size +
     '</div><button data-run="stop">停止自动处理</button></div></section>';
-  if (s.mode === 'manual') return html + '<div>当前为手动模式。</div>' +
-    (panelPage === 'strategy' ? '在「预测」页' : '') +
-    '选择「帮我决定」或「亲自决定」即可查看可执行方案。</div></section>';
   const checklist = s.mode === 'auto' ? automaticChecklist(state) : null;
   if (checklist) html += checklist.html;
   try {
@@ -135,15 +145,17 @@ function runControls(state, event, primary = false) {
     const plans = roomPlans(live, event);
     displayedPlans = plans;
     const waiting = batchEvents(live).length;
-    html += '<strong>待开 ' + waiting + ' 只' + (plans.length ? ' · 当前 Imp：' + esc(event.id) +
-      ' · 可选结算方案 ' + plans.length + ' 个' : '') + '</strong>';
+    const content = String(event?.label || '');
+    html += '<div class="choose-summary"><strong>待开 ' + waiting + ' 只</strong>' +
+      '<strong title="' + esc(content) + '">当前 Imp：' + esc(content ? truncateImpContent(content, 32) : '—') + '</strong>' +
+      '<strong>可选方案 ' + plans.length + ' 个</strong></div>';
     displayedPlans.forEach((p, i) => {
       const route = p.reason === 'forced_loss' ? '再玩 ' + p.afterTurns + ' 轮，自然失败后领取' :
         p.afterTurns ? '再赢 ' + p.afterTurns + ' 轮，主动结算' : '立即结算';
       html += '<div class="candidate"><div><strong>' + number(p.megas) + ' Mega · ' +
         (p.isNew ? '新卡 ' + esc(p.cardName) : '无新卡') + '</strong>' +
         (s.ranking === 'value' ? ' · ' + number(p.megas + (p.isNew ? s.cardValue : 0)) + ' 分' : '') +
-        '<div class="tiny muted break">' + esc(p.label) + ' · ' + esc(p.id) + ' · ' + GAME_NAMES[p.game] + ' · ' + route +
+        '<div class="tiny muted break">' + GAME_NAMES[p.game] + ' · ' + route +
         '</div></div><button data-run="' + i + '">执行此方案</button></div>';
     });
     if (!plans.length) html += '<p>没有可执行的候选。</p>';

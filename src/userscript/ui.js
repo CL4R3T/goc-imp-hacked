@@ -26,8 +26,10 @@ button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid 
 
 table{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0}th,td{padding:6px 5px;text-align:left;border-bottom:1px solid #303747;vertical-align:top}th{font-size:11px;color:#96a1b2;font-weight:500}details>summary{cursor:pointer;list-style-position:inside;color:#dbe6f6}textarea{min-height:100px;resize:vertical;margin-top:7px}.empty{padding:18px 4px;color:#a8b5c8}.toolbar{margin-top:11px;border-top:1px solid #303747;padding-top:9px}.warn{border:1px solid #79603b;color:#ffd36d;background:#30291c;border-radius:7px;padding:8px;margin:8px 0}.error{white-space:pre-wrap;color:#ffb7bb}.break{overflow-wrap:anywhere}
 fieldset{border:0;margin:0 0 9px;padding:0;min-width:0}legend{font-weight:650;margin:8px 0 5px}.segments{display:flex;gap:4px;flex-wrap:wrap}.segments button{flex:1 0 auto}button[aria-pressed=true]{background:#ffd36d;border-color:#ffd36d;color:#211a0b}.setting-line{display:flex;align-items:center;gap:6px;margin:5px 0}.setting-line input{width:6em;background:#10141e;color:inherit;border:1px solid #414958;border-radius:4px;padding:3px}.setting-line select{width:auto}.weights{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.candidate{padding:8px 0;border-top:1px solid #414958}.candidate button{margin-top:4px}
-.run-main{margin:0;padding:14px;border-color:#665537}
 .run-main .run-title{display:block;color:#ffd36d;font-size:17px;margin-bottom:8px}
+.choose-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:10px;align-items:center}
+.choose-summary > :nth-child(2){text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.choose-summary > :last-child{text-align:right}
 .run-main .candidate{margin-top:8px;padding:10px 0;display:flex;gap:8px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center}
 .run-main .candidate > div{flex:1 1 200px;min-width:0}
 .run-main .candidate button{margin:0;padding:7px 12px;background:#ffd36d;border-color:#ffd36d;color:#211a0b;font-weight:650}
@@ -231,9 +233,9 @@ function render(state,event,events,result,config,counts,error){
   const input=body.querySelector('[data-input]')?.value||'';
   const checklistScroll=body.querySelector('.imp-checklist')?.scrollTop||0;
   if(shadow.activeElement?.matches('textarea'))return;
-  let html=strategyGroup('决策模式','mode',[['manual','默认模式（手动）'],['auto','帮我决定'],['choose','亲自决定']]);
+  let html=strategyGroup('决策模式','mode',[['manual','默认模式（手动）'],['choose','亲自决定'],['auto','帮我决定']]);
   if(mode!=='auto')html+=impPicker(event,events);
-  html+=runControls(state,event,mode!=='manual');
+  html+=runControls(state,event);
   if(mode==='choose')html+='<details class="prediction-details" data-prediction-details'+(detailsOpen?' open':'')+'><summary>预测详情</summary>';
   if(mode!=='auto')html+=predictionHtml(state,event,result,config,counts,error);
   html+=toolbar(state);
@@ -273,14 +275,11 @@ function refresh(force=false){
   if(collapsed)return;
   snapshot=state;
   if(panelPage==='strategy'){
-    const room=state?.events.filter(e=>!e.chain);
-    const signature=JSON.stringify([panelPage,detectedBuild,state?.kind,room,state&&finalCounts(state.events),state?.activeId,previewEvent?.id,
-      state?.cards,state?.tokens,state?.progress,live&&actionNames.every(k=>typeof live.actions[k]==='function'),strategyStatus]);
+    const signature=JSON.stringify([panelPage,state?.tokens,Boolean(running)]);
     if(!force&&(signature===lastSignature||shadow.activeElement?.matches('[data-pref]')))return;
     const open=body.querySelector('[data-weights]')?.open;
-    const checklistScroll=body.querySelector('.imp-checklist')?.scrollTop||0;
     body.innerHTML=strategyView(state);
-    syncChecklist(checklistScroll);
+    displayedPlans=[];
     if(open&&body.querySelector('[data-weights]'))body.querySelector('[data-weights]').open=true;
     lastSignature=signature;
     return;
