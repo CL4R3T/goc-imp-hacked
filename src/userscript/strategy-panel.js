@@ -71,9 +71,11 @@ function strategyView(state) {
   return strategyGroup('决策模式', 'mode', [['manual','默认模式（手动）'], ['auto','帮我决定'], ['choose','亲自决定']]) + runControls(state) + html;
 }
 
-function runControls(state) {
+function runControls(state, primary = false) {
   const s = strategySettings;
-  let html = '<section class="box" aria-label="运行策略"><strong>运行策略</strong><div aria-live="polite">';
+  const title = primary ? (s.mode === 'auto' ? '帮我决定' : '亲自决定') : '运行策略';
+  let html = '<section class="box' + (primary ? ' run-main' : '') + '" aria-label="运行策略">' +
+    '<strong class="run-title">' + title + '</strong><div aria-live="polite">';
   if (strategyStatus) html += '<div>' + esc(strategyStatus) + '</div>';
   if (lastReceipt) html += '<div class="tiny good">' + esc(lastReceipt) + '</div>';
   displayedPlans = [];
@@ -91,11 +93,11 @@ function runControls(state) {
     displayedPlans.forEach((p, i) => {
       const route = p.reason === 'forced_loss' ? '再玩 ' + p.afterTurns + ' 轮，自然失败后领取' :
         p.afterTurns ? '再赢 ' + p.afterTurns + ' 轮，主动结算' : '立即结算';
-      html += '<div class="candidate"><strong>' + number(p.megas) + ' Mega · ' +
+      html += '<div class="candidate"><div><strong>' + number(p.megas) + ' Mega · ' +
         (p.isNew ? '新卡 ' + esc(p.cardName) : '无新卡') + '</strong>' +
         (s.ranking === 'value' ? ' · ' + number(p.megas + (p.isNew ? s.cardValue : 0)) + ' 分' : '') +
         '<div class="tiny muted break">' + esc(p.label) + ' · ' + esc(p.id) + ' · ' + GAME_NAMES[p.game] + ' · ' + route +
-        '</div><button data-run="' + i + '">' + (s.mode === 'auto' ? '开始自动处理' : '执行此方案') + '</button></div>';
+        '</div></div><button data-run="' + i + '">' + (s.mode === 'auto' ? '开始自动处理' : '执行此方案') + '</button></div>';
     });
     if (!plans.length) html += '<p>没有可执行的候选。</p>';
     if (s.mode === 'choose' && plans.length) html += '<small>同一新卡只保留 Mega 最高的方案，无新卡方案最多一个。</small>';

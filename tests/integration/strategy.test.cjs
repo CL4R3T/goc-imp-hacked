@@ -90,6 +90,7 @@ async function attach(page, events, balances = {}) {
       await panel.locator('header [data-page="strategy"]').click();
     };
     await panel.locator('.launcher').click();
+    assert.equal(await panel.locator('.game-summary').isVisible(),true);
     await panel.getByRole('button',{name:'选择运行模式'}).click();
     assert.equal(await button('mode','manual').getAttribute('aria-pressed'),'true');
     await button('mode','choose').click();
@@ -117,6 +118,15 @@ async function attach(page, events, balances = {}) {
     assert.deepEqual(await page.evaluate(() => window.actionLog),[]);
     await button('wheel','target').click();
     await button('ranking','mega').click();
+    await panel.locator('[data-page="prediction"]').click();
+    const details = panel.locator('[data-prediction-details]');
+    assert.equal(await panel.locator('.body > :first-child').getAttribute('aria-label'),'运行策略');
+    assert.equal(await panel.locator('.game-summary').isVisible(),false);
+    await details.locator('summary').first().click();
+    assert.equal(await panel.locator('.game-summary').isVisible(),true);
+    await panel.locator('[data-action="refresh"]').click();
+    assert.equal(await panel.locator('.game-summary').isVisible(),true);
+    await details.locator('summary').first().click();
     const rows = panel.locator('.candidate');
     assert.ok(await rows.count() > 1 && await rows.count() <= 5);
     assert.ok((await rows.allInnerTexts()).every(text => text.includes('First')));
@@ -125,7 +135,7 @@ async function attach(page, events, balances = {}) {
     await rows.nth(1).getByRole('button').click();
     await panel.getByText(/等待选择下一只/).waitFor();
     assert.equal(await page.evaluate(() => window.actionLog.filter(x=>x[0]==='claim').length),1);
-    assert.ok((await panel.locator('.good').innerText()).includes(chosen.split('新卡 ')[1]));
+    assert.ok((await panel.locator('.run-main .good').innerText()).includes(chosen.split('新卡 ')[1]));
     assert.ok(!(await rows.allInnerTexts()).some(text => text.includes('arrival')));
     assert.ok((await rows.allInnerTexts()).every(text => text.includes('Second')));
     await rows.first().getByRole('button').click();
@@ -138,6 +148,8 @@ async function attach(page, events, balances = {}) {
     await button('mode','auto').click();
     assert.deepEqual(await page.evaluate(() => window.actionLog),[]);
     await panel.locator('[data-page="prediction"]').click();
+    assert.equal(await panel.locator('.run-main .run-title').innerText(),'帮我决定');
+    assert.equal(await panel.locator('.game-summary').isVisible(),false);
     await panel.getByRole('button',{name:'开始自动处理'}).click();
     await panel.getByText(/本批已完成，共领取 2 只/).waitFor();
     const log = await page.evaluate(() => window.actionLog);

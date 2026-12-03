@@ -26,6 +26,15 @@ button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid 
 
 table{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0}th,td{padding:6px 5px;text-align:left;border-bottom:1px solid #303747;vertical-align:top}th{font-size:11px;color:#96a1b2;font-weight:500}details>summary{cursor:pointer;list-style-position:inside;color:#dbe6f6}textarea{min-height:100px;resize:vertical;margin-top:7px}.empty{padding:18px 4px;color:#a8b5c8}.toolbar{margin-top:11px;border-top:1px solid #303747;padding-top:9px}.warn{border:1px solid #79603b;color:#ffd36d;background:#30291c;border-radius:7px;padding:8px;margin:8px 0}.error{white-space:pre-wrap;color:#ffb7bb}.break{overflow-wrap:anywhere}
 fieldset{border:0;margin:0 0 9px;padding:0;min-width:0}legend{font-weight:650;margin:8px 0 5px}.segments{display:flex;gap:4px;flex-wrap:wrap}.segments button{flex:1 0 auto}button[aria-pressed=true]{background:#ffd36d;border-color:#ffd36d;color:#211a0b}.setting-line{display:flex;align-items:center;gap:6px;margin:5px 0}.setting-line input{width:6em;background:#10141e;color:inherit;border:1px solid #414958;border-radius:4px;padding:3px}.setting-line select{width:auto}.weights{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.candidate{padding:8px 0;border-top:1px solid #414958}.candidate button{margin-top:4px}
+.run-main{margin:0;padding:14px;border-color:#665537}
+.run-main .run-title{display:block;color:#ffd36d;font-size:17px;margin-bottom:8px}
+.run-main .candidate{margin-top:8px;padding:10px 0;display:flex;gap:8px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+.run-main .candidate > div{flex:1 1 200px;min-width:0}
+.run-main .candidate button{margin:0;padding:7px 12px;background:#ffd36d;border-color:#ffd36d;color:#211a0b;font-weight:650}
+.run-main .candidate button:hover{background:#ffe5a4}
+.run-main [data-run="stop"]{margin-top:8px;padding:7px 12px}
+.prediction-details{margin-top:10px;border-top:1px solid #303747;padding-top:8px}
+.prediction-details[open] > summary{margin-bottom:8px}
 </style><button class="launcher" data-action="open" title="打开 Impossible 面板">Imp 预测</button><section class="panel" hidden><header><strong>Impossible</strong><button data-page="prediction" aria-pressed="true">预测</button><button data-page="strategy" aria-pressed="false">策略</button><button data-action="refresh" title="刷新读取">↻</button><button data-action="collapse" title="关闭面板">×</button></header><div class="body" hidden><div class="status">正在连接游戏状态…</div></div></section>`;
 document.documentElement.appendChild(host);
 const body=shadow.querySelector('.body');
@@ -181,11 +190,14 @@ function toolbar(state,events){
   return html+(uiMessage?'<div class="tiny muted">'+esc(uiMessage)+'</div>':'')+'<div class="row" style="margin-top:8px"><button data-action="idb">读取存档快照</button><button data-action="live">恢复自动读取</button><button data-action="diagnostics">诊断信息</button></div><textarea data-input placeholder="备用：粘贴预测 JSON"></textarea><button data-action="import">载入 JSON</button><div class="tiny muted break" data-diagnostics></div></details>';
 }
 function render(state,event,events,result,config,counts,error){
+  const detailsOpen=!!body.querySelector('[data-prediction-details][open]');
+  const strategyFirst=strategySettings.mode!=='manual';
   const importOpen=!!body.querySelector('[data-import][open]');
   const eventsOpen=!!body.querySelector('[data-events][open]');
   const input=body.querySelector('[data-input]')?.value||'';
   if(shadow.activeElement?.matches('textarea'))return;
-  let html=runControls(state);
+  let html=runControls(state,strategyFirst);
+  if(strategyFirst)html+='<details class="prediction-details" data-prediction-details'+(detailsOpen?' open':'')+'><summary>预测详情</summary>';
   if(!RULES.SUPPORTED_BUILDS.includes(detectedBuild))html+='<div class="warn tiny">'+(detectedBuild?'游戏版本不同，需核对规则。':'未识别游戏版本。')+'<label class="row"><input type="checkbox" data-control="allow" '+(allowUnknown?'checked':'')+'>继续使用已有规则</label></div>';
   if(event)html+='<div class="event" title="'+esc(event.label||event.id)+'">'+esc(event.label||event.id)+'</div>';
   if(state&&state.kind!=='live')html+='<div class="tiny amber">'+esc(state.label)+'</div>';
@@ -199,7 +211,9 @@ function render(state,event,events,result,config,counts,error){
     html+='<div class="outcome">'+(event.chain?.settledBy==='player'?'若不停手：':'')+(outcome?'第 <strong class="bad">'+outcome.failureRound+'</strong> 轮失败 · 最终 <strong>Lvl '+outcome.finalLevel+'</strong>':'尚未找到失败轮次')+'</div><div class="currencies tiny muted">来源：'+esc(directName)+' · '+(result.wheel.status==='already_spun'?'已转出：':'转盘结果：')+esc(defaultWheel)+'</div>';
     html+=gamesHtml(result,counts)+wheelHtml(result,config,state);
   }else html+='<div class="empty">'+(event?'请先核对版本。':state?'没有可预测的事件。':'请先打开一个 Impossible 事件。')+'</div>';
-  html+=toolbar(state,events);body.innerHTML=html;
+  html+=toolbar(state,events);
+  if(strategyFirst)html+='</details>';
+  body.innerHTML=html;
   const imp=body.querySelector('[data-import]');if(importOpen)imp.open=true;
   const selector=body.querySelector('[data-events]');if(selector&&eventsOpen)selector.open=true;
   body.querySelector('[data-input]').value=input;
@@ -301,9 +315,12 @@ function setPanelOpen(open){
 shadow.addEventListener('click',event=>{
   const control=event.target.closest('button');
   if(control?.dataset.page){
+    if(panelPage===control.dataset.page)return;
     panelPage=control.dataset.page;
     for(const tab of shadow.querySelectorAll('header [data-page]'))tab.setAttribute('aria-pressed',String(tab.dataset.page===panelPage));
-    refresh(true);return;
+    refresh(true);
+    body.scrollTop=0;
+    return;
   }
   if(control?.dataset.setting){
     const field=control.dataset.setting;
