@@ -90,9 +90,12 @@ async function attach(page, events, balances = {}) {
     const predictionTab = panel.locator('header [data-page="prediction"]');
     const picker = panel.getByLabel('选择 Imp');
     const detailsEvent = panel.locator('.event');
+    const openingLog = panel.getByRole('region',{name:'开启日志'});
+    const logEntries = openingLog.locator('li');
     await open();
     assert.equal(await panel.locator('.game-summary').isVisible(),true);
     assert.equal(await panel.locator('.run-main').count(),0);
+    assert.equal(await openingLog.count(),0);
     assert.deepEqual(await panel.locator('[data-setting="mode"]').evaluateAll(els => els.map(el => el.value)),
       ['manual','choose','auto']);
     await picker.selectOption('first');
@@ -104,6 +107,7 @@ async function attach(page, events, balances = {}) {
     assert.equal(await button('mode','manual').getAttribute('aria-pressed'),'true');
     await button('mode','choose').click();
     assert.equal(await panel.locator('.run-main .run-title').innerText(),'亲自决定');
+    assert.match(await openingLog.innerText(),/暂无开启记录/);
     await strategyTab.click();
     assert.equal(await panel.locator('[data-setting="mode"]').count(),0);
     assert.equal(await panel.locator('.run-main').count(),0);
@@ -155,12 +159,14 @@ async function attach(page, events, balances = {}) {
     assert.equal(await detailsEvent.getAttribute('data-event-id'),'second');
     await panel.getByText(/等待选择下一只/).waitFor();
     assert.deepEqual(await page.evaluate(() => window.actionLog.filter(x=>x[0]==='start').map(x=>x[1])),['second']);
+    assert.match(await logEntries.first().innerText(),/^Second · 领取 .+ Mega/);
     assert.equal(await detailsEvent.getAttribute('data-event-id'),'first');
     assert.equal(await picker.inputValue(),'first');
     assert.ok(!(await rows.allInnerTexts()).some(text => text.includes('arrival')));
     assert.equal(await currentImp.innerText(),'当前 Imp：First');
     await rows.first().getByRole('button').click();
     await panel.getByText(/本批已完成，共领取 2 只/).waitFor();
+    assert.deepEqual((await logEntries.allInnerTexts()).map(line => line.split(' · ')[0]),['First','Second']);
     // A fresh batch after reload, with duplicate rewards funding a paid Roll.
     const cards = Object.fromEntries(require('../helpers/cards.cjs').map(card => [card.id,1]));
     await page.reload();
@@ -197,6 +203,9 @@ async function attach(page, events, balances = {}) {
     assert.equal(log.filter(x=>x[0]==='spin').length,2);
     assert.ok(log.filter(x=>x[0]==='spin').every(x => x[1].length === 1 && x[2]-1>=3));
     assert.ok(log.filter(x=>x[0]==='claim').every(x => !x[1] && x[2]==='dart'));
+    const autoEntries = await logEntries.allInnerTexts();
+    assert.deepEqual(autoEntries.map(line => line.split(' · ')[0]),['First','Second']);
+    assert.ok(autoEntries.every(line => /Mega Darts · 消耗 1 Token$/.test(line)));
     // Interrupt after start. A different active event must never receive the next action.
     await page.evaluate(() => {
       const original=window.game.startImpossibleChain;
@@ -206,7 +215,8 @@ async function attach(page, events, balances = {}) {
       };
     });
     await panel.getByRole('button',{name:'开始自动处理'}).click();
-    await panel.getByText(/已暂停/).waitFor();
+    await panel.locator('.run-main').getByText(/已暂停/).waitFor();
+    assert.match(await logEntries.first().innerText(),/^已暂停/);
     assert.deepEqual(await page.evaluate(() => window.actionLog.at(-1).slice(0,2)),['start','arrival']);
     // The first event naturally loses on turn one. Its new card changes the best
     // route for an identical second event under the new-card-first preference.

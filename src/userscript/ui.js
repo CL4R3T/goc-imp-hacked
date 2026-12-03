@@ -42,6 +42,8 @@ fieldset{border:0;margin:0 0 9px;padding:0;min-width:0}legend{font-weight:650;ma
 .imp-check-row{display:grid;grid-template-columns:auto minmax(0,90px) minmax(0,1fr) auto;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #303747;cursor:pointer}
 .imp-source,.imp-content{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .imp-probability{white-space:nowrap}.run-main [data-run="auto"]{margin-top:8px;padding:7px 12px;background:#ffd36d;border-color:#ffd36d;color:#211a0b;font-weight:650}
+.opening-log-entries{list-style:none;padding:0;margin:6px 0 0;max-height:160px;overflow:auto;overflow-wrap:anywhere}
+.opening-log-entries li{padding:4px 0}.opening-log-entries li+li{border-top:1px solid #303747}
 </style><button class="launcher" data-action="open" title="打开 Impossible 面板">Imp 预测</button><section class="panel" hidden><header><strong>Impossible</strong><button data-page="prediction" aria-pressed="true">预测</button><button data-page="strategy" aria-pressed="false">策略</button><button data-action="refresh" title="刷新读取">↻</button><button data-action="collapse" title="关闭面板">×</button></header><div class="body" hidden><div class="status">正在连接游戏状态…</div></div></section>`;
 document.documentElement.appendChild(host);
 const body=shadow.querySelector('.body');
@@ -232,16 +234,20 @@ function render(state,event,events,result,config,counts,error){
   const eventsOpen=!!body.querySelector('[data-events][open]');
   const input=body.querySelector('[data-input]')?.value||'';
   const checklistScroll=body.querySelector('.imp-checklist')?.scrollTop||0;
+  const logScroll=body.querySelector('.opening-log-entries')?.scrollTop||0;
   if(shadow.activeElement?.matches('textarea'))return;
   let html=strategyGroup('决策模式','mode',[['manual','默认模式（手动）'],['choose','亲自决定'],['auto','帮我决定']]);
   if(mode!=='auto')html+=impPicker(event,events);
   html+=runControls(state,event);
   if(mode==='choose')html+='<details class="prediction-details" data-prediction-details'+(detailsOpen?' open':'')+'><summary>预测详情</summary>';
   if(mode!=='auto')html+=predictionHtml(state,event,result,config,counts,error);
+  if(mode==='auto')html+=openingLogHtml();
   html+=toolbar(state);
-  if(mode==='choose')html+='</details>';
+  if(mode==='choose')html+='</details>'+openingLogHtml();
   body.innerHTML=html;
   syncChecklist(checklistScroll);
+  const log=body.querySelector('.opening-log-entries');
+  if(log)log.scrollTop=logScroll;
   const imp=body.querySelector('[data-import]');if(importOpen)imp.open=true;
   const selector=body.querySelector('[data-events]');if(selector&&eventsOpen)selector.open=true;
   body.querySelector('[data-input]').value=input;
@@ -378,7 +384,7 @@ shadow.addEventListener('click',event=>{
     return;
   }
   if(control?.dataset.run!==undefined){
-    if(control.dataset.run==='stop'){stopStrategy('已停止，当前 Imp 可手动继续。');refresh(true);}
+    if(control.dataset.run==='stop'){stopWithLog('已停止，当前 Imp 可手动继续。');refresh(true);}
     else if(control.dataset.run==='auto'){
       const checked=new Set([...body.querySelectorAll('[data-control="auto-event"]:checked')].map(box=>box.value));
       void runStrategy(null,checked);

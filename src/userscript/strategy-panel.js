@@ -7,10 +7,11 @@ try {
   storageNotice = '本地设置无法读取，已载入默认值。';
 }
 let panelPage = 'prediction', batchIds = null, running = null, displayedPlans = [];
-let strategyStatus = '', lastReceipt = '', completed = 0;
+let strategyStatus = '', completed = 0;
 let candidatesKey = '', cachedCandidates = [];
 let chosenImpId = null;
 const excludedImpIds = new Set();
+const openingLog = [];
 
 function saveStrategy(changes) {
   strategySettings = STRATEGY.settings({...strategySettings, ...changes});
@@ -26,6 +27,11 @@ function stopStrategy(message) {
   running = null;
   batchIds = null;
   strategyStatus = message;
+}
+
+function stopWithLog(message) {
+  openingLog.push(message);
+  stopStrategy(message);
 }
 
 function waitingEvents(state) {
@@ -122,6 +128,13 @@ function automaticChecklist(state) {
     '>全选待开 Imp</label><div class="imp-checklist">' + rows + '</div><div>已选 ' + checked + ' / ' + events.length + ' 只</div>'};
 }
 
+function openingLogHtml() {
+  let html = '<section class="box opening-log" aria-label="开启日志"><strong>开启日志</strong>';
+  if (!openingLog.length) return html + '<div class="tiny muted">暂无开启记录。</div></section>';
+  const entries = openingLog.slice().reverse().map(entry => '<li>' + esc(entry) + '</li>');
+  return html + '<ul class="opening-log-entries">' + entries.join('') + '</ul></section>';
+}
+
 function runControls(state, event) {
   const s = strategySettings;
   displayedPlans = [];
@@ -130,7 +143,6 @@ function runControls(state, event) {
   let html = '<section class="run-main" aria-label="运行策略">' +
     '<strong class="run-title">' + title + '</strong><div aria-live="polite">';
   if (strategyStatus) html += '<div>' + esc(strategyStatus) + '</div>';
-  if (lastReceipt) html += '<div class="tiny good">' + esc(lastReceipt) + '</div>';
   if (running) return html + '<div>本批已完成 ' + completed + ' / ' + batchIds.size +
     '</div><button data-run="stop">停止自动处理</button></div></section>';
   const checklist = s.mode === 'auto' ? automaticChecklist(state) : null;
@@ -195,12 +207,15 @@ async function runStrategy(selected, automaticIds = new Set()) {
     while (plan) {
       task.eventId = plan.id;
       const label = plan.label;
-      const receipt = await executePlan(plan, strategySettings, check, stage => {
+      const result = await executePlan(plan, strategySettings, check, stage => {
         strategyStatus = label + ' · ' + stage;
         refresh(true);
       });
       check();
-      lastReceipt = receipt;
+      const currency = SOURCE_NAMES[result.source] || result.source;
+      openingLog.push(truncateImpContent(String(label)) + ' · 领取 ' + number(plan.megas) + ' Mega ' + currency +
+        (plan.isNew ? ' · 新卡 ' + plan.cardName : '') +
+        (result.tokenCost ? ' · 消耗 ' + result.tokenCost + ' Token' : ''));
       // The claim closed our own event. Keep the panel open for the receipt or next choice.
       lastVisibleEventId = null;
       completed++;
@@ -219,7 +234,7 @@ async function runStrategy(selected, automaticIds = new Set()) {
       if (!plan) throw new Error('当前 Imp 没有可执行的方案。');
     }
   } catch (error) {
-    if (!disposed && running === task) stopStrategy('已暂停：' + error.message);
+    if (!disposed && running === task) stopWithLog('已暂停：' + error.message);
   } finally {
     if (!disposed) refresh(true);
   }

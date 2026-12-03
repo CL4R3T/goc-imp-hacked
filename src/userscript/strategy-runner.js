@@ -80,6 +80,5 @@ async function executePlan(plan, config, checkRunning, update) {
   await step('领取 Mega · ' + description, 'claimImpossibleChain', [], frame => !frame.state.activeId &&
     frame.chain?.claimed && frame.chain.card === plan.cardId && RULES.payoutSource(frame.chain) === route.source &&
     RULES.totalMegas(frame.chain) === plan.megas);
-  return plan.label + ' · ' + (plan.isNew ? plan.cardName : '重复卡') + ' · 实领 ' +
-    number(plan.megas) + ' Mega ' + SOURCE_NAMES[route.source] + ' · ' + description;
+  return {source: route.source, tokenCost: route.cost};
 }
