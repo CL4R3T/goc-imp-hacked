@@ -88,8 +88,15 @@ async function attach(page, events, balances = {}) {
     const open = () => panel.locator('.launcher').click();
     const strategyTab = panel.locator('header [data-page="strategy"]');
     const predictionTab = panel.locator('header [data-page="prediction"]');
+    const picker = panel.getByLabel('选择 Imp');
+    const detailsEvent = panel.locator('.event');
     await open();
     assert.equal(await panel.locator('.game-summary').isVisible(),true);
+    await picker.selectOption('first');
+    assert.equal(await detailsEvent.getAttribute('data-event-id'),'first');
+    await picker.selectOption('second');
+    assert.equal(await detailsEvent.getAttribute('data-event-id'),'second');
+    assert.deepEqual(await page.evaluate(() => window.actionLog),[]);
     assert.equal(await panel.locator('.body > :first-child > legend').innerText(),'决策模式');
     assert.equal(await button('mode','manual').getAttribute('aria-pressed'),'true');
     await button('mode','choose').click();
@@ -123,38 +130,60 @@ async function attach(page, events, balances = {}) {
     await button('ranking','mega').click();
     await predictionTab.click();
     const details = panel.locator('[data-prediction-details]');
+    assert.equal(await picker.inputValue(),'first');
     assert.equal(await panel.locator('.game-summary').isVisible(),false);
     await details.locator('summary').first().click();
     assert.equal(await panel.locator('.game-summary').isVisible(),true);
     await panel.locator('[data-action="refresh"]').click();
     assert.equal(await panel.locator('.game-summary').isVisible(),true);
-    await details.locator('summary').first().click();
     const rows = panel.locator('.candidate');
     assert.ok(await rows.count() > 1 && await rows.count() <= 5);
     assert.ok((await rows.allInnerTexts()).every(text => text.includes('First')));
-    // The player explicitly chooses a lower ranked card. Only that event runs.
-    const chosen = await rows.nth(1).locator('strong').innerText();
-    await rows.nth(1).getByRole('button').click();
-    await panel.getByText(/等待选择下一只/).waitFor();
-    assert.equal(await page.evaluate(() => window.actionLog.filter(x=>x[0]==='claim').length),1);
-    assert.ok((await panel.locator('.run-main .good').innerText()).includes(chosen.split('新卡 ')[1]));
-    assert.ok(!(await rows.allInnerTexts()).some(text => text.includes('arrival')));
+    await picker.selectOption('second');
+    assert.equal(await detailsEvent.getAttribute('data-event-id'),'second');
+    assert.ok(await rows.count() > 0);
     assert.ok((await rows.allInnerTexts()).every(text => text.includes('Second')));
+    await rows.first().getByRole('button').click();
+    assert.equal(await picker.isEnabled(),false);
+    assert.equal(await detailsEvent.getAttribute('data-event-id'),'second');
+    await panel.getByText(/等待选择下一只/).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.actionLog.filter(x=>x[0]==='start').map(x=>x[1])),['second']);
+    assert.equal(await detailsEvent.getAttribute('data-event-id'),'first');
+    assert.equal(await picker.inputValue(),'first');
+    assert.ok(!(await rows.allInnerTexts()).some(text => text.includes('arrival')));
+    assert.ok((await rows.allInnerTexts()).every(text => text.includes('First')));
     await rows.first().getByRole('button').click();
     await panel.getByText(/本批已完成，共领取 2 只/).waitFor();
     // A fresh batch after reload, with duplicate rewards funding a paid Roll.
     const cards = Object.fromEntries(require('../helpers/cards.cjs').map(card => [card.id,1]));
     await page.reload();
-    await attach(page,room,{cards,tokens:2});
+    const longLabel = 'A Fossil Dig event with a long description that should be shortened in the list';
+    const excluded = {...event,id:'excluded',source:'fossil',label:longLabel,probability:event.probability/64};
+    await attach(page,[...room,excluded],{cards,tokens:2});
     await open();
     await button('mode','auto').click();
     assert.deepEqual(await page.evaluate(() => window.actionLog),[]);
     assert.equal(await panel.locator('.run-main .run-title').innerText(),'帮我决定');
-    assert.equal(await panel.locator('.game-summary').isVisible(),false);
+    assert.equal(await details.count(),0);
+    assert.equal(await picker.count(),0);
+    const toggles = panel.locator('[data-control="auto-event"]');
+    assert.deepEqual(await toggles.evaluateAll(els => els.map(el => [el.value,el.checked])),
+      [['excluded',true],['second',true],['first',true]]);
+    const excludedRow = panel.locator('.imp-check-row').first();
+    assert.equal(await excludedRow.locator('.imp-source').innerText(),'Fossil Dig');
+    assert.equal(await excludedRow.locator('.imp-content').getAttribute('title'),longLabel);
+    assert.match(await excludedRow.locator('.imp-content').innerText(),/…$/);
+    assert.match(await excludedRow.locator('.imp-probability').innerText(),/%$/);
+    const all = panel.getByLabel('全选待开 Imp');
+    await all.click();
+    assert.equal(await panel.getByRole('button',{name:'开始自动处理'}).isEnabled(),false);
+    await all.click();
+    await toggles.first().click();
+    assert.equal(await all.evaluate(input => input.indeterminate),true);
     await panel.getByRole('button',{name:'开始自动处理'}).click();
     await panel.getByText(/本批已完成，共领取 2 只/).waitFor();
     const log = await page.evaluate(() => window.actionLog);
-    assert.deepEqual(log.filter(x=>x[0]==='start').map(x=>x[1]),['first','second']);
+    assert.deepEqual(log.filter(x=>x[0]==='start').map(x=>x[1]),['second','first']);
     assert.equal(log.filter(x=>x[0]==='card').length,2);
     assert.equal(log.filter(x=>x[0]==='spin').length,2);
     assert.ok(log.filter(x=>x[0]==='spin').every(x => x[1].length === 1 && x[2]-1>=3));
@@ -173,7 +202,7 @@ async function attach(page, events, balances = {}) {
     // The first event naturally loses on turn one. Its new card changes the best
     // route for an identical second event under the new-card-first preference.
     await page.reload();
-    const twins = waiting.map(e => ({...e,seed:r.encodeSeed(3)}));
+    const twins = waiting.map(e => ({...e,probability:event.probability,seed:r.encodeSeed(3)}));
     await attach(page,[...twins,...trophies]);
     await open();
     await strategyTab.click();
@@ -208,7 +237,7 @@ async function attach(page, events, balances = {}) {
     assert.equal(await panel.locator('[data-run]').count(),0);
     assert.deepEqual(await page.evaluate(()=>window.actionLog),[]);
     assert.deepEqual(errors,[]);
-    console.log('Strategy browser tests passed: persistence, manual selection, batch, paid Roll, reserve and interruption.');
+    console.log('Strategy browser tests passed: persistence, Imp selection, synchronized details, batch checklist, paid Roll, reserve and interruption.');
   } finally {
     await browser.close();
   }

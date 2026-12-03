@@ -9,6 +9,8 @@ try {
 let panelPage = 'prediction', batchIds = null, running = null, displayedPlans = [];
 let strategyStatus = '', lastReceipt = '', completed = 0;
 let candidatesKey = '', cachedCandidates = [];
+let chosenImpId = null;
+const excludedImpIds = new Set();
 
 function saveStrategy(changes) {
   strategySettings = STRATEGY.settings({...strategySettings, ...changes});
@@ -26,9 +28,26 @@ function stopStrategy(message) {
   strategyStatus = message;
 }
 
-function roomPlans(state) {
+function waitingEvents(state) {
+  return state.events.filter(event => !event.chain);
+}
+
+function batchEvents(state) {
+  return waitingEvents(state).filter(event => !batchIds || batchIds.has(event.id));
+}
+
+function chosenImp(state, events) {
+  if (running?.eventId) return state.events.find(event => event.id === running.eventId);
+  return events.find(event => event.id === chosenImpId) || events[0];
+}
+
+function rarityOrder(events) {
+  const probability = event => Number.isFinite(event.probability) && event.probability > 0 ? event.probability : Infinity;
+  return [...events].sort((a, b) => probability(a) - probability(b));
+}
+
+function roomPlans(state, event) {
   const counts = finalCounts(state.events);
-  const event = state.events.find(e => !e.chain && (!batchIds || batchIds.has(e.id)));
   const {ranking, cardValue} = strategySettings;
   const key = JSON.stringify([event, state.cards, counts, ranking, cardValue]);
   if (key !== candidatesKey) {
@@ -68,10 +87,30 @@ function strategyView(state) {
   if (Number.isFinite(state?.tokens)) html += '<div class="muted tiny">当前余额 ' + state.tokens +
     ' · 可花 ' + Math.max(0, state.tokens - s.reserve) + ' · 按实际开卡后余额判断</div>';
   if (storageNotice) html += '<div class="warn">' + esc(storageNotice) + '</div>';
-  return runControls(state) + html;
+  return runControls(state, state && chosenImp(state, batchEvents(state))) + html;
 }
 
-function runControls(state, primary = false) {
+function automaticChecklist(state) {
+  const events = state?.kind === 'live' ? rarityOrder(waitingEvents(state)) : [];
+  if (!events.length) return {html: '', checked: 0};
+  const checked = events.filter(event => !excludedImpIds.has(event.id)).length;
+  const rows = events.map(event => {
+    const content = event.label || event.id;
+    const characters = Array.from(String(content));
+    const shortContent = characters.length > 48 ? characters.slice(0, 48).join('') + '…' : content;
+    const probability = Number.isFinite(event.probability) ? Number(event.probability.toPrecision(4)) + '%' : '未知';
+    return '<label class="imp-check-row"><input type="checkbox" data-control="auto-event" value="' + esc(event.id) + '"' +
+      (excludedImpIds.has(event.id) ? '' : ' checked') + '>' +
+      '<span class="imp-source">' + esc(SOURCE_NAMES[event.source] || event.source || '未知来源') + '</span>' +
+      '<span class="imp-content" title="' + esc(content) + '">' + esc(shortContent) + '</span>' +
+      '<span class="mono imp-probability">' + esc(probability) + '</span></label>';
+  }).join('');
+  return {checked, html: '<label class="row"><input type="checkbox" data-control="auto-all"' +
+    (checked === events.length ? ' checked' : checked > 0 ? ' data-partial' : '') +
+    '>全选待开 Imp</label><div class="imp-checklist">' + rows + '</div><div>已选 ' + checked + ' / ' + events.length + ' 只</div>'};
+}
+
+function runControls(state, event, primary = false) {
   const s = strategySettings;
   const title = primary ? (s.mode === 'auto' ? '帮我决定' : '亲自决定') : '运行策略';
   let html = '<section class="box' + (primary ? ' run-main' : '') + '" aria-label="运行策略">' +
@@ -84,13 +123,20 @@ function runControls(state, primary = false) {
   if (s.mode === 'manual') return html + '<div>当前为手动模式。</div>' +
     (panelPage === 'strategy' ? '在「预测」页' : '') +
     '选择「帮我决定」或「亲自决定」即可查看可执行方案。</div></section>';
+  const checklist = s.mode === 'auto' ? automaticChecklist(state) : null;
+  if (checklist) html += checklist.html;
   try {
     const live = executionState(state, detectedBuild);
     if (live.activeId || previewEvent) return html + '请先退出当前 Imp，再开始处理 Waiting Room。</div></section>';
-    const plans = roomPlans(live);
-    displayedPlans = s.mode === 'auto' ? plans.slice(0, 1) : plans;
-    const waiting = live.events.filter(e => !e.chain && (!batchIds || batchIds.has(e.id))).length;
-    html += '<strong>待开 ' + waiting + ' 只' + (plans.length ? ' · 当前 Imp：' + esc(plans[0].id) + (s.mode === 'auto' ? ' · 推荐方案' : ' · 可选结算方案 ' + plans.length + ' 个') : '') + '</strong>';
+    if (checklist) {
+      return html + (checklist.html ? '<button data-run="auto"' + (checklist.checked ? '' : ' disabled') +
+        '>开始自动处理</button>' : '<p>没有待开的 Imp。</p>') + '</div></section>';
+    }
+    const plans = roomPlans(live, event);
+    displayedPlans = plans;
+    const waiting = batchEvents(live).length;
+    html += '<strong>待开 ' + waiting + ' 只' + (plans.length ? ' · 当前 Imp：' + esc(event.id) +
+      ' · 可选结算方案 ' + plans.length + ' 个' : '') + '</strong>';
     displayedPlans.forEach((p, i) => {
       const route = p.reason === 'forced_loss' ? '再玩 ' + p.afterTurns + ' 轮，自然失败后领取' :
         p.afterTurns ? '再赢 ' + p.afterTurns + ' 轮，主动结算' : '立即结算';
@@ -98,7 +144,7 @@ function runControls(state, primary = false) {
         (p.isNew ? '新卡 ' + esc(p.cardName) : '无新卡') + '</strong>' +
         (s.ranking === 'value' ? ' · ' + number(p.megas + (p.isNew ? s.cardValue : 0)) + ' 分' : '') +
         '<div class="tiny muted break">' + esc(p.label) + ' · ' + esc(p.id) + ' · ' + GAME_NAMES[p.game] + ' · ' + route +
-        '</div></div><button data-run="' + i + '">' + (s.mode === 'auto' ? '开始自动处理' : '执行此方案') + '</button></div>';
+        '</div></div><button data-run="' + i + '">执行此方案</button></div>';
     });
     if (!plans.length) html += '<p>没有可执行的候选。</p>';
     if (s.mode === 'choose' && plans.length) html += '<small>同一新卡只保留 Mega 最高的方案，无新卡方案最多一个。</small>';
@@ -108,23 +154,34 @@ function runControls(state, primary = false) {
   return html + '</div></section>';
 }
 
-async function runStrategy(selected) {
-  if (running || strategySettings.mode === 'manual' || !selected) return;
+async function runStrategy(selected, automaticIds = new Set()) {
+  const mode = strategySettings.mode;
+  if (running || mode === 'manual') return;
   const task = {};
   running = task;
   try {
     const live = executionState();
     if (live.activeId || previewEvent) throw new Error('当前已有打开的 Imp。');
-    const plans = roomPlans(live);
-    let plan = (strategySettings.mode === 'auto' ? plans.slice(0, 1) : plans)
-      .find(p => JSON.stringify(p) === JSON.stringify(selected));
-    if (!plan) throw new Error('候选结果已改变，请重新选择。');
+    const waiting = batchEvents(live);
+    let plan;
+    if (mode === 'auto') {
+      const events = rarityOrder(waiting.filter(event => automaticIds.has(event.id)));
+      if (!events.length) throw new Error('请勾选要自动开启的 Imp。');
+      batchIds = new Set(events.map(event => event.id));
+      completed = 0;
+      plan = roomPlans(live, events[0])[0];
+    } else {
+      plan = roomPlans(live, chosenImp(live, waiting)).find(p => JSON.stringify(p) === JSON.stringify(selected));
+      if (!plan) throw new Error('候选结果已改变，请重新选择。');
+    }
     if (!batchIds) {
-      batchIds = new Set(live.events.filter(e => !e.chain).map(e => e.id));
+      batchIds = new Set(waiting.map(event => event.id));
       completed = 0;
     }
+    if (!plan) throw new Error('当前 Imp 没有可执行的方案。');
     const check = () => { if (disposed || running !== task) throw new Error('已停止。'); };
     while (plan) {
+      task.eventId = plan.id;
       const label = plan.label;
       const receipt = await executePlan(plan, strategySettings, check, stage => {
         strategyStatus = label + ' · ' + stage;
@@ -135,17 +192,19 @@ async function runStrategy(selected) {
       // The claim closed our own event. Keep the panel open for the receipt or next choice.
       lastVisibleEventId = null;
       completed++;
-      const next = roomPlans(executionState())[0];
-      if (!next) {
+      const state = executionState();
+      const remaining = batchEvents(state);
+      if (!remaining.length) {
         stopStrategy('本批已完成，共领取 ' + completed + ' 只 Imp。');
         break;
       }
-      if (strategySettings.mode === 'choose') {
+      if (mode === 'choose') {
         running = null;
         strategyStatus = '已完成 ' + completed + ' 只，等待选择下一只。';
         break;
       }
-      plan = next;
+      plan = roomPlans(state, rarityOrder(remaining)[0])[0];
+      if (!plan) throw new Error('当前 Imp 没有可执行的方案。');
     }
   } catch (error) {
     if (!disposed && running === task) stopStrategy('已暂停：' + error.message);

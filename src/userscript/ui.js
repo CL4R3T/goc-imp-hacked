@@ -35,6 +35,11 @@ fieldset{border:0;margin:0 0 9px;padding:0;min-width:0}legend{font-weight:650;ma
 .run-main [data-run="stop"]{margin-top:8px;padding:7px 12px}
 .prediction-details{margin-top:10px;border-top:1px solid #303747;padding-top:8px}
 .prediction-details[open] > summary{margin-bottom:8px}
+.imp-picker{display:block;margin:0 0 10px}.imp-picker select{margin-top:4px}
+.imp-checklist{margin:6px 0;max-height:35vh;overflow:auto}
+.imp-check-row{display:grid;grid-template-columns:auto minmax(0,90px) minmax(0,1fr) auto;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #303747;cursor:pointer}
+.imp-source,.imp-content{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-probability{white-space:nowrap}.run-main [data-run="auto"]{margin-top:8px;padding:7px 12px;background:#ffd36d;border-color:#ffd36d;color:#211a0b;font-weight:650}
 </style><button class="launcher" data-action="open" title="打开 Impossible 面板">Imp 预测</button><section class="panel" hidden><header><strong>Impossible</strong><button data-page="prediction" aria-pressed="true">预测</button><button data-page="strategy" aria-pressed="false">策略</button><button data-action="refresh" title="刷新读取">↻</button><button data-action="collapse" title="关闭面板">×</button></header><div class="body" hidden><div class="status">正在连接游戏状态…</div></div></section>`;
 document.documentElement.appendChild(host);
 const body=shadow.querySelector('.body');
@@ -135,6 +140,12 @@ function manualSnapshot(config){
     tokens:config.spinCurrency,activeId:event.id,progress:null,config};
 }
 function chooseEvent(state){
+  if(strategySettings.mode==='auto')return {event:null,events:[]};
+  if(strategySettings.mode==='choose'){
+    const events=batchEvents(state);
+    const event=chosenImp(state,events);
+    return {event,events:running&&event?[event]:events};
+  }
   const autoId=previewEvent?.id||state.activeId;
   if(follow&&autoId&&autoId!==lastAutoId){selectedId=autoId;lastAutoId=autoId;wheelTarget=null;}
   const events=state.events.filter(e=>showClaimed||!e.chain?.claimed||e.id===state.activeId);
@@ -182,25 +193,23 @@ function wheelHtml(result,config,state){
   const removal=plan.cost===0?'不用关闭':plan.removedSources.map(s=>SOURCE_NAMES[s]||s).join('、');
   return '<div class="wheel-summary"><label class="row tiny">转盘目标 <select data-control="wheel-target" aria-label="目标币种">'+available.map(s=>'<option value="'+s+'" '+(s===wheelTarget?'selected':'')+'>'+esc(SOURCE_NAMES[s]||s)+'</option>').join('')+'</select></label><div class="wheel-plan" style="margin-top:7px">'+(plan.cost===0?'':'最少关闭：')+'<strong class="amber">'+esc(removal)+'</strong></div><div class="tiny muted">'+plan.cost+' token'+(Number.isFinite(state.tokens)?'，当前 '+number(state.tokens):'')+(config.wheelUnlocked===false?' · 转盘未解锁':'')+'</div></div>';
 }
-function toolbar(state,events){
+function impPicker(event,events){
+  if(!events.length)return '';
+  const options=events.map(item=>'<option value="'+esc(item.id)+'" '+(item.id===event?.id?'selected':'')+'>'+
+    esc((item.chain?.claimed?'[已领取] ':item.chain?'[游玩中] ':'')+(item.label||item.id))+'</option>').join('');
+  return '<label class="imp-picker">选择 Imp<select data-control="event"'+(running?' disabled':'')+'>'+options+'</select></label>';
+}
+function toolbar(state){
   let html='<details class="toolbar" data-import><summary class="tiny muted">工具</summary><div class="status tiny muted" style="margin-top:8px">'+esc(state?.label||'尚未连接')+' · '+esc(detectedBuild||'未识别主包')+'</div>';
-  if(state){
-    html+='<details data-events><summary class="tiny muted">查看其他事件</summary><div class="row tiny"><label><input type="checkbox" data-control="follow" '+(follow?'checked':'')+'>跟随当前事件</label><label><input type="checkbox" data-control="claimed" '+(showClaimed?'checked':'')+'>显示已领取</label></div><select data-control="event" style="margin-top:7px" aria-label="选择 Impossible 事件">'+events.map(e=>'<option value="'+esc(e.id)+'" '+(e.id===selectedId?'selected':'')+'>'+esc((e.chain?.claimed?'[已领取] ':e.chain?'[游玩中] ':'')+(e.label||e.id))+'</option>').join('')+'</select></details>';
+  if(state&&strategySettings.mode==='manual'){
+    html+='<details data-events><summary class="tiny muted">Imp 列表选项</summary><div class="row tiny"><label><input type="checkbox" data-control="follow" '+(follow?'checked':'')+'>跟随当前事件</label><label><input type="checkbox" data-control="claimed" '+(showClaimed?'checked':'')+'>显示已领取</label></div></details>';
   }
   return html+(uiMessage?'<div class="tiny muted">'+esc(uiMessage)+'</div>':'')+'<div class="row" style="margin-top:8px"><button data-action="idb">读取存档快照</button><button data-action="live">恢复自动读取</button><button data-action="diagnostics">诊断信息</button></div><textarea data-input placeholder="备用：粘贴预测 JSON"></textarea><button data-action="import">载入 JSON</button><div class="tiny muted break" data-diagnostics></div></details>';
 }
-function render(state,event,events,result,config,counts,error){
-  const detailsOpen=!!body.querySelector('[data-prediction-details][open]');
-  const strategyFirst=strategySettings.mode!=='manual';
-  const importOpen=!!body.querySelector('[data-import][open]');
-  const eventsOpen=!!body.querySelector('[data-events][open]');
-  const input=body.querySelector('[data-input]')?.value||'';
-  if(shadow.activeElement?.matches('textarea'))return;
-  let html=strategyGroup('决策模式','mode',[['manual','默认模式（手动）'],['auto','帮我决定'],['choose','亲自决定']]);
-  html+=runControls(state,strategyFirst);
-  if(strategyFirst)html+='<details class="prediction-details" data-prediction-details'+(detailsOpen?' open':'')+'><summary>预测详情</summary>';
+function predictionHtml(state,event,result,config,counts,error){
+  let html='';
   if(!RULES.SUPPORTED_BUILDS.includes(detectedBuild))html+='<div class="warn tiny">'+(detectedBuild?'游戏版本不同，需核对规则。':'未识别游戏版本。')+'<label class="row"><input type="checkbox" data-control="allow" '+(allowUnknown?'checked':'')+'>继续使用已有规则</label></div>';
-  if(event)html+='<div class="event" title="'+esc(event.label||event.id)+'">'+esc(event.label||event.id)+'</div>';
+  if(event)html+='<div class="event" data-event-id="'+esc(event.id)+'" title="'+esc(event.label||event.id)+'">'+esc(event.label||event.id)+'</div>';
   if(state&&state.kind!=='live')html+='<div class="tiny amber">'+esc(state.label)+'</div>';
   if(event?.chain?.claimed)html+='<div class="tiny amber">已领取，仅供回看。</div>';
   if(error)html+='<div class="error box">'+esc(error)+'</div>';
@@ -212,12 +221,36 @@ function render(state,event,events,result,config,counts,error){
     html+='<div class="outcome">'+(event.chain?.settledBy==='player'?'若不停手：':'')+(outcome?'第 <strong class="bad">'+outcome.failureRound+'</strong> 轮失败 · 最终 <strong>Lvl '+outcome.finalLevel+'</strong>':'尚未找到失败轮次')+'</div><div class="currencies tiny muted">来源：'+esc(directName)+' · '+(result.wheel.status==='already_spun'?'已转出：':'转盘结果：')+esc(defaultWheel)+'</div>';
     html+=gamesHtml(result,counts)+wheelHtml(result,config,state);
   }else html+='<div class="empty">'+(event?'请先核对版本。':state?'没有可预测的事件。':'请先打开一个 Impossible 事件。')+'</div>';
-  html+=toolbar(state,events);
-  if(strategyFirst)html+='</details>';
+  return html;
+}
+function render(state,event,events,result,config,counts,error){
+  const detailsOpen=!!body.querySelector('[data-prediction-details][open]');
+  const mode=strategySettings.mode;
+  const importOpen=!!body.querySelector('[data-import][open]');
+  const eventsOpen=!!body.querySelector('[data-events][open]');
+  const input=body.querySelector('[data-input]')?.value||'';
+  const checklistScroll=body.querySelector('.imp-checklist')?.scrollTop||0;
+  if(shadow.activeElement?.matches('textarea'))return;
+  let html=strategyGroup('决策模式','mode',[['manual','默认模式（手动）'],['auto','帮我决定'],['choose','亲自决定']]);
+  if(mode!=='auto')html+=impPicker(event,events);
+  html+=runControls(state,event,mode!=='manual');
+  if(mode==='choose')html+='<details class="prediction-details" data-prediction-details'+(detailsOpen?' open':'')+'><summary>预测详情</summary>';
+  if(mode!=='auto')html+=predictionHtml(state,event,result,config,counts,error);
+  html+=toolbar(state);
+  if(mode==='choose')html+='</details>';
   body.innerHTML=html;
+  syncChecklist(checklistScroll);
   const imp=body.querySelector('[data-import]');if(importOpen)imp.open=true;
   const selector=body.querySelector('[data-events]');if(selector&&eventsOpen)selector.open=true;
   body.querySelector('[data-input]').value=input;
+}
+
+function syncChecklist(scrollTop){
+  const toggle=body.querySelector('[data-control="auto-all"]');
+  if(toggle){
+    toggle.indeterminate=toggle.hasAttribute('data-partial');
+    body.querySelector('.imp-checklist').scrollTop=scrollTop;
+  }
 }
 
 function refresh(force=false){
@@ -245,7 +278,9 @@ function refresh(force=false){
       state?.cards,state?.tokens,state?.progress,live&&actionNames.every(k=>typeof live.actions[k]==='function'),strategyStatus]);
     if(!force&&(signature===lastSignature||shadow.activeElement?.matches('[data-pref]')))return;
     const open=body.querySelector('[data-weights]')?.open;
+    const checklistScroll=body.querySelector('.imp-checklist')?.scrollTop||0;
     body.innerHTML=strategyView(state);
+    syncChecklist(checklistScroll);
     if(open&&body.querySelector('[data-weights]'))body.querySelector('[data-weights]').open=true;
     lastSignature=signature;
     return;
@@ -288,7 +323,18 @@ shadow.addEventListener('change',event=>{
     return;
   }
   if(!target.matches('[data-control]'))return;
-  if(target.dataset.control==='event'){selectedId=target.value;follow=false;wheelTarget=null;}
+  if(target.dataset.control==='event'&&!running){
+    if(strategySettings.mode==='choose')chosenImpId=target.value;
+    else{selectedId=target.value;follow=false;}
+    wheelTarget=null;
+  }
+  if(target.dataset.control==='auto-all'||target.dataset.control==='auto-event'){
+    const boxes=target.dataset.control==='auto-all'?body.querySelectorAll('[data-control="auto-event"]'):[target];
+    for(const box of boxes){
+      if(target.checked)excludedImpIds.delete(box.value);
+      else excludedImpIds.add(box.value);
+    }
+  }
   if(target.dataset.control==='follow'){follow=target.checked;lastAutoId=null;}
   if(target.dataset.control==='claimed')showClaimed=target.checked;
   if(target.dataset.control==='allow')allowUnknown=target.checked;
@@ -334,6 +380,10 @@ shadow.addEventListener('click',event=>{
   }
   if(control?.dataset.run!==undefined){
     if(control.dataset.run==='stop'){stopStrategy('已停止，当前 Imp 可手动继续。');refresh(true);}
+    else if(control.dataset.run==='auto'){
+      const checked=new Set([...body.querySelectorAll('[data-control="auto-event"]:checked')].map(box=>box.value));
+      void runStrategy(null,checked);
+    }
     else void runStrategy(displayedPlans[Number(control.dataset.run)]);
     return;
   }
