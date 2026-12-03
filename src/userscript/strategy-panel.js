@@ -104,11 +104,11 @@ function truncateImpContent(text, limit = 48) {
 function oneIn(probability) {
   if (!Number.isFinite(probability) || probability <= 0) return '未知';
   const denominator = 100 / probability;
-  if (!Number.isFinite(denominator)) return '10^' + (2 - Math.log10(probability)).toFixed(2) + ' 分之一';
+  if (!Number.isFinite(denominator)) return '1/10^' + (2 - Math.log10(probability)).toFixed(2);
   const formatted = denominator < 1e12
     ? denominator.toLocaleString('en-US', {maximumFractionDigits: 0})
     : denominator.toExponential(3);
-  return formatted + ' 分之一';
+  return '1/' + formatted;
 }
 
 function automaticChecklist(state) {

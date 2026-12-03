@@ -188,7 +188,7 @@ async function attach(page, events, balances = {}) {
     assert.equal(await excludedRow.locator('.imp-content').getAttribute('title'),longLabel);
     assert.match(await excludedRow.locator('.imp-content').innerText(),/…$/);
     assert.equal(await excludedRow.locator('.imp-probability').innerText(),
-      (100 / excluded.probability).toLocaleString('en-US', {maximumFractionDigits:0}) + ' 分之一');
+      '1/' + (100 / excluded.probability).toLocaleString('en-US', {maximumFractionDigits:0}));
     const all = panel.getByLabel('全选待开 Imp');
     await all.click();
     assert.equal(await panel.getByRole('button',{name:'开始自动处理'}).isEnabled(),false);
