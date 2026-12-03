@@ -196,7 +196,8 @@ function render(state,event,events,result,config,counts,error){
   const eventsOpen=!!body.querySelector('[data-events][open]');
   const input=body.querySelector('[data-input]')?.value||'';
   if(shadow.activeElement?.matches('textarea'))return;
-  let html=runControls(state,strategyFirst);
+  let html=strategyGroup('决策模式','mode',[['manual','默认模式（手动）'],['auto','帮我决定'],['choose','亲自决定']]);
+  html+=runControls(state,strategyFirst);
   if(strategyFirst)html+='<details class="prediction-details" data-prediction-details'+(detailsOpen?' open':'')+'><summary>预测详情</summary>';
   if(!RULES.SUPPORTED_BUILDS.includes(detectedBuild))html+='<div class="warn tiny">'+(detectedBuild?'游戏版本不同，需核对规则。':'未识别游戏版本。')+'<label class="row"><input type="checkbox" data-control="allow" '+(allowUnknown?'checked':'')+'>继续使用已有规则</label></div>';
   if(event)html+='<div class="event" title="'+esc(event.label||event.id)+'">'+esc(event.label||event.id)+'</div>';

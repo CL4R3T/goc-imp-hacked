@@ -68,7 +68,7 @@ function strategyView(state) {
   if (Number.isFinite(state?.tokens)) html += '<div class="muted tiny">当前余额 ' + state.tokens +
     ' · 可花 ' + Math.max(0, state.tokens - s.reserve) + ' · 按实际开卡后余额判断</div>';
   if (storageNotice) html += '<div class="warn">' + esc(storageNotice) + '</div>';
-  return strategyGroup('决策模式', 'mode', [['manual','默认模式（手动）'], ['auto','帮我决定'], ['choose','亲自决定']]) + runControls(state) + html;
+  return runControls(state) + html;
 }
 
 function runControls(state, primary = false) {
@@ -81,8 +81,9 @@ function runControls(state, primary = false) {
   displayedPlans = [];
   if (running) return html + '<div>本批已完成 ' + completed + ' / ' + batchIds.size +
     '</div><button data-run="stop">停止自动处理</button></div></section>';
-  if (s.mode === 'manual') return html + '<div>当前为手动模式。</div>选择「帮我决定」或「亲自决定」即可查看可执行方案。' +
-    (panelPage === 'prediction' ? '<div><button data-page="strategy">选择运行模式</button></div>' : '') + '</div></section>';
+  if (s.mode === 'manual') return html + '<div>当前为手动模式。</div>' +
+    (panelPage === 'strategy' ? '在「预测」页' : '') +
+    '选择「帮我决定」或「亲自决定」即可查看可执行方案。</div></section>';
   try {
     const live = executionState(state, detectedBuild);
     if (live.activeId || previewEvent) return html + '请先退出当前 Imp，再开始处理 Waiting Room。</div></section>';

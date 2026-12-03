@@ -85,15 +85,17 @@ async function attach(page, events, balances = {}) {
     const panel = page.locator('#goc-impossible-predictor');
     const button = (field,value) => panel.locator('[data-setting="'+field+'"][value="'+value+'"]');
     const pref = field => panel.locator('[data-pref="'+field+'"]');
-    const open = async () => {
-      await panel.locator('.launcher').click();
-      await panel.locator('header [data-page="strategy"]').click();
-    };
-    await panel.locator('.launcher').click();
+    const open = () => panel.locator('.launcher').click();
+    const strategyTab = panel.locator('header [data-page="strategy"]');
+    const predictionTab = panel.locator('header [data-page="prediction"]');
+    await open();
     assert.equal(await panel.locator('.game-summary').isVisible(),true);
-    await panel.getByRole('button',{name:'选择运行模式'}).click();
+    assert.equal(await panel.locator('.body > :first-child > legend').innerText(),'决策模式');
     assert.equal(await button('mode','manual').getAttribute('aria-pressed'),'true');
     await button('mode','choose').click();
+    assert.equal(await panel.locator('.run-main .run-title').innerText(),'亲自决定');
+    await strategyTab.click();
+    assert.equal(await panel.locator('[data-setting="mode"]').count(),0);
     await button('ranking','mega').click();
     await panel.locator('[data-weights] summary').click();
     for (const [field,value] of [['tokenCost','2.5'],['weight-fossil','1.75'],['reserve','3']]) {
@@ -107,6 +109,7 @@ async function attach(page, events, balances = {}) {
     await attach(page, room);
     await open();
     assert.equal(await button('mode','choose').getAttribute('aria-pressed'),'true');
+    await strategyTab.click();
     assert.equal(await pref('target').inputValue(),'dart');
     assert.equal(await pref('reserve').inputValue(),'3');
     assert.equal(await pref('cardValue').inputValue(),'125');
@@ -118,9 +121,8 @@ async function attach(page, events, balances = {}) {
     assert.deepEqual(await page.evaluate(() => window.actionLog),[]);
     await button('wheel','target').click();
     await button('ranking','mega').click();
-    await panel.locator('[data-page="prediction"]').click();
+    await predictionTab.click();
     const details = panel.locator('[data-prediction-details]');
-    assert.equal(await panel.locator('.body > :first-child').getAttribute('aria-label'),'运行策略');
     assert.equal(await panel.locator('.game-summary').isVisible(),false);
     await details.locator('summary').first().click();
     assert.equal(await panel.locator('.game-summary').isVisible(),true);
@@ -147,7 +149,6 @@ async function attach(page, events, balances = {}) {
     await open();
     await button('mode','auto').click();
     assert.deepEqual(await page.evaluate(() => window.actionLog),[]);
-    await panel.locator('[data-page="prediction"]').click();
     assert.equal(await panel.locator('.run-main .run-title').innerText(),'帮我决定');
     assert.equal(await panel.locator('.game-summary').isVisible(),false);
     await panel.getByRole('button',{name:'开始自动处理'}).click();
@@ -175,7 +176,9 @@ async function attach(page, events, balances = {}) {
     const twins = waiting.map(e => ({...e,seed:r.encodeSeed(3)}));
     await attach(page,[...twins,...trophies]);
     await open();
+    await strategyTab.click();
     await button('ranking','card').click();
+    await predictionTab.click();
     await panel.getByRole('button',{name:'开始自动处理'}).click();
     await panel.getByText(/本批已完成，共领取 2 只/).waitFor();
     const twinsLog = await page.evaluate(() => window.actionLog);
