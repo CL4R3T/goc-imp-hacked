@@ -146,13 +146,12 @@ async function attach(page, events, balances = {}) {
     assert.equal(await panel.locator('.game-summary').isVisible(),true);
     const rows = panel.locator('.candidate');
     assert.ok(await rows.count() > 1 && await rows.count() <= 5);
-    const currentImp = panel.locator('.choose-summary > :nth-child(2)');
-    assert.equal(await currentImp.innerText(),'当前 Imp：First');
+    assert.deepEqual(await panel.locator('.choose-summary > strong').allInnerTexts(),
+      ['待开 2 只','可选方案 ' + await rows.count() + ' 个']);
     assert.equal(await panel.locator('.run-main.box').count(),0);
     await picker.selectOption('second');
     assert.equal(await detailsEvent.getAttribute('data-event-id'),'second');
     assert.ok(await rows.count() > 0);
-    assert.equal(await currentImp.innerText(),'当前 Imp：Second');
     assert.ok((await rows.allInnerTexts()).every(text => !/second/i.test(text)));
     await rows.first().getByRole('button').click();
     assert.equal(await picker.isEnabled(),false);
@@ -163,7 +162,6 @@ async function attach(page, events, balances = {}) {
     assert.equal(await detailsEvent.getAttribute('data-event-id'),'first');
     assert.equal(await picker.inputValue(),'first');
     assert.ok(!(await rows.allInnerTexts()).some(text => text.includes('arrival')));
-    assert.equal(await currentImp.innerText(),'当前 Imp：First');
     await rows.first().getByRole('button').click();
     await panel.getByText(/本批已完成，共领取 2 只/).waitFor();
     assert.deepEqual((await logEntries.allInnerTexts()).map(line => line.split(' · ')[0]),['First','Second']);

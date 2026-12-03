@@ -96,7 +96,8 @@ function strategyView(state) {
   return html;
 }
 
-function truncateImpContent(text, limit = 48) {
+function truncateImpContent(text) {
+  const limit = 48;
   const characters = Array.from(text);
   return characters.length > limit ? characters.slice(0, limit).join('') + '…' : text;
 }
@@ -157,9 +158,7 @@ function runControls(state, event) {
     const plans = roomPlans(live, event);
     displayedPlans = plans;
     const waiting = batchEvents(live).length;
-    const content = String(event?.label || '');
     html += '<div class="choose-summary"><strong>待开 ' + waiting + ' 只</strong>' +
-      '<strong title="' + esc(content) + '">当前 Imp：' + esc(content ? truncateImpContent(content, 32) : '—') + '</strong>' +
       '<strong>可选方案 ' + plans.length + ' 个</strong></div>';
     displayedPlans.forEach((p, i) => {
       const route = p.reason === 'forced_loss' ? '再玩 ' + p.afterTurns + ' 轮，自然失败后领取' :
