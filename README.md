@@ -2,13 +2,27 @@
 
 通过事件 seed 预测 Impossible 结果的油猴面板。
 
-当前脚本 **v1.1.2** 适配游戏 **v0.31.2**（`index-D3Hxht5Z.js`），同时兼容 v0.31.0 和 v0.31.1。支持 Fossil Dig 来源、卡牌加成和转盘，完整收藏为 215 张卡。更早的游戏构建使用不同卡池，默认触发版本核对提示。[v0.31.2 核对记录](docs/v0.31.2-verification.md) · [v0.31.0 规则变化](docs/v0.31.0-adaptation.md)
+当前脚本 **v1.2.0** 适配游戏 **v0.31.6**（`index-e-AVHZ57.js`）和 **v0.31.2**（`index-D3Hxht5Z.js`），预测也兼容 v0.31.0 和 v0.31.1。支持 Fossil Dig 来源、卡牌加成和转盘，完整收藏为 215 张卡。更早的游戏构建使用不同卡池，默认触发版本核对提示。[v0.31.2 核对记录](docs/v0.31.2-verification.md) · [v0.31.0 规则变化](docs/v0.31.0-adaptation.md)
 
-**安装脚本：**如果你已安装Tampermonkey，可以通过[最新发布版](https://github.com/CL4R3T/goc-imp-hacked/releases/latest/download/goc-impossible-predictor.user.js)直接安装。
+**安装脚本**：如果你已安装Tampermonkey，可以通过[最新发布版](https://github.com/CL4R3T/goc-imp-hacked/releases/latest/download/goc-impossible-predictor.user.js)直接安装。
 
-平时隐藏入口；打开 Impossible 事件时自动展开预测面板，关闭面板后右下角保留 **Imp 预测** 按钮，点击可重新展开。
+首次打开游戏主界面时，右下角就会显示 **Imp 预测** 按钮，点击即可展开预测面板。进入 Impossible 事件时面板会自动展开，关闭面板后按钮会再次显示。
 
-面板显示失败轮次、最终等级、来源及转盘结果；每个小游戏的最高 Mega 和结算方式；所有可获得的新卡及其加成模式、加成大小、对应最高 Mega 和结算方式；目标币种所需关闭的最少扇区组合。只读取和计算，不自动执行游戏操作或修改存档。
+「预测」页显示失败轮次、最终等级、各小游戏的 Mega 和卡牌，以及目标币种所需关闭的最少扇区组合。
+
+### 按策略处理 Waiting Room
+
+首次安装默认为手动。在「预测」页顶部切换「决策模式」。自动执行限 v0.31.2 和 v0.31.6 的实时游戏状态，通过游戏自身动作完成开局、小游戏、开卡、可选转盘和领取。
+
+- **默认模式**可以选择 Imp，下面直接显示该只的完整预测。
+- **亲自决定**可以选择待开的 Imp，展示该只的至多五个结算方案，下方「预测详情」同步显示同一只。执行所选方案并领完后，可以选择下一只。
+- **帮我决定**显示按概率从稀有到常见排列的待开清单。清单默认全选，可按来源、事件内容或概率取消勾选。概率以 `1/n` 显示。点「开始自动处理」后，仅依次开启当时勾选的 Imp。
+
+「亲自决定」和「帮我决定」下方的「开启日志」会保留本次打开页面期间的领取结果，最新记录在上方。
+
+- **结算**可选折算价值（Mega 加上每张新卡的价值，默认 100）、新卡优先或 Mega 数优先。相同新卡和无新卡结果分别只保留 Mega 最多的一个。每次领取后按新收藏和解锁状态重算。
+- **转盘**可指定目标币种，或按「Mega × 币种权重 − 最少 Token × 单 Token 成本」决定。加权模式同分直接领取。实际开卡后检查余额，低于保留下限时直接领取，等于下限可免费转盘；指定目标不可达或超出可花余额时按原币种领取。
+- **设置**自动保存在当前浏览器、当前游戏站点的本地存储中。刷新后恢复策略，批次需要重新启动。可随时停止并手动接手当前 Imp。
 
 ## 目录结构
 
@@ -27,10 +41,15 @@ docs/      使用说明、机制解析和预览
 
 ## 开发与验证
 
-需要 Node.js 20 或以上版本。构建、CLI 和 `npm test` 只使用 Node.js；运行浏览器测试时安装开发依赖和测试浏览器：
+需要 Node.js 20 或以上版本。构建、预测 CLI 和 `npm test` 只使用 Node.js；自动核对及浏览器测试需要安装开发依赖：
 
 ```sh
 npm install
+```
+
+仅运行浏览器测试时，还需安装测试浏览器：
+
+```sh
 npx playwright install chromium
 ```
 
@@ -40,7 +59,11 @@ npx playwright install chromium
 | `npm test` | 验证规则、预测结果、摘要及转盘最少关闭组合 |
 | `npm run test:browser` | 验证面板交互、状态更新和只读行为 |
 | `npm run check` | 构建并运行全部测试 |
-| `npm run verify:game` | 默认从 `artifacts/index-D3Hxht5Z.js` 提取规则，对照验证 1,000 个种子。也可传入已核对的 v0.31.0 或 v0.31.1 主包，需安装开发依赖 |
+| `npm run verify:game` | 默认从 `artifacts/index-e-AVHZ57.js` 提取规则，对照验证 1,000 个种子。也可传入已核对的 v0.31.0 或 v0.31.1 主包，需安装开发依赖 |
+| `npm run audit:game -- "新版主包路径"` | 自动匹配新版规则、依赖、调用及可识别写入路径，生成分项报告；无需维护新版变量名，需安装开发依赖 |
+| `npm run test:audit` | 验证自动匹配、变化拦截、未知输入和报告；不需要浏览器 |
+
+新版文件可直接用 `npm run audit:game -- "D:\Downloads\index-new.js"` 核对。[自动核对使用说明](docs/game-build-audit.md)包含报告解读和退出码。该工具只检查本地主包，不执行游戏或修改兼容白名单；独立页面分块和真实状态接入仍需另行确认。
 
 CLI 示例：
 
@@ -57,5 +80,6 @@ npm run predict -- examples/event.json artifacts/prediction-example-result.json
 - [面板安装和使用](docs/userscript.md)
 - [Impossible 机制解析](docs/game-mechanics.md)
 - [已知 seed 的预测原理](docs/seed-prediction.md)
+- [游戏主包规则自动核对](docs/game-build-audit.md)
 
 游戏版本与内置规则版本不一致时，脚本默认停止预测并提示核对。使用构造数据进行了验证，尚未在用户真实游戏存档上实测。

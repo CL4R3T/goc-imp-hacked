@@ -8,7 +8,7 @@ const babel = require(path.join(playwrightDirectory(),'lib/transform/babelBundle
 const old = require('../src/rules/impossible-rules.cjs');
 // Extract only the audited rule dependency graph; never execute the whole game bundle.
 // Binding names are specific to the audited builds below; review other builds first.
-const input = path.resolve(process.argv[2] || rootPath('artifacts/index-D3Hxht5Z.js'));
+const input = path.resolve(process.argv[2] || rootPath('artifacts/index-e-AVHZ57.js'));
 const namesV0310 = {
   IMPOSSIBLE_THRESHOLD_PERCENT:'pv', MINIGAMES:'O9', WHEEL_SOURCES:'a6',
   accumulatedBonus:'D9', applyBonus:'lb', cardById:'Ad', cardRandom:'voe',
@@ -48,7 +48,21 @@ const namesV0312 = {
   totalMegas:'o6', wheelEligibility:'w_', wheelRandom:'Ooe',
   allCards:'A8', cardSpeed:'ez', maxCardSpeed:'w8e'
 };
+const namesV0316 = {
+  IMPOSSIBLE_THRESHOLD_PERCENT:'Dv', MINIGAMES:'ap', WHEEL_SOURCES:'u6',
+  accumulatedBonus:'tp', applyBonus:'Cb', cardById:'Dd', cardRandom:'gre',
+  chooseWheelSegment:'Foe', countRightSteps:'_oe', createChain:'Hre', dealBonus:'Goe',
+  dealForFace:'$oe', drawCard:'l5e', drawCardId:'o5e', duplicateTokens:'xz',
+  encodeSeed:'l8', filterWheelSegments:'jD', isEncodedSeed:'Md', isImpossibleProbability:'m2',
+  isMinigameUnlocked:'Mre', isWheelUnlocked:'_re', minigameRandom:'hre', outcomeRandom:'pre',
+  payoutSource:'Uv', plinkoPathForFace:'Aoe', readEventSeed:'Qu', redMinusBlack:'Loe',
+  refreshBoard:'Ere', resolveCall:'Wre', shinyPoolAtTier:'wF', shinyTier:'UD',
+  slotBonus:'ere', slotEffect:'Zoe', slotGridForWin:'Qoe', startOrResumeEvent:'Kre',
+  totalMegas:'h6', wheelEligibility:'O_', wheelRandom:'fre',
+  allCards:'T8', cardSpeed:'wz', maxCardSpeed:'J8e'
+};
 const auditedBuilds = new Map([
+  ['index-e-AVHZ57.js', {names:namesV0316, report:'v0316-build-comparison.json'}],
   ['index-BljK5PRK.js', {names:namesV0310, report:'v031-build-comparison.json'}],
   ['index-C0JM9mVX.js', {names:namesV0311, report:'v0311-build-comparison.json'}],
   ['index-D3Hxht5Z.js', {names:namesV0312, report:'v0312-build-comparison.json'}]
