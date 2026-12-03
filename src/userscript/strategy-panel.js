@@ -28,11 +28,11 @@ function stopStrategy(message) {
 
 function roomPlans(state) {
   const counts = finalCounts(state.events);
-  const events = state.events.filter(e => !e.chain && (!batchIds || batchIds.has(e.id)));
+  const event = state.events.find(e => !e.chain && (!batchIds || batchIds.has(e.id)));
   const {ranking, cardValue} = strategySettings;
-  const key = JSON.stringify([events, state.cards, counts, ranking, cardValue]);
+  const key = JSON.stringify([event, state.cards, counts, ranking, cardValue]);
   if (key !== candidatesKey) {
-    cachedCandidates = STRATEGY.candidates(events, state.cards, counts, strategySettings);
+    cachedCandidates = STRATEGY.candidates(event, state.cards, counts, strategySettings);
     candidatesKey = key;
   }
   return cachedCandidates;
@@ -87,7 +87,7 @@ function runControls(state) {
     const plans = roomPlans(live);
     displayedPlans = s.mode === 'auto' ? plans.slice(0, 1) : plans;
     const waiting = live.events.filter(e => !e.chain && (!batchIds || batchIds.has(e.id))).length;
-    html += '<strong>待开 ' + waiting + ' 只 · ' + (s.mode === 'auto' ? '当前首选' : '候选 ' + plans.length + ' 个') + '</strong>';
+    html += '<strong>待开 ' + waiting + ' 只' + (plans.length ? ' · 当前 Imp：' + esc(plans[0].id) + (s.mode === 'auto' ? ' · 推荐方案' : ' · 可选结算方案 ' + plans.length + ' 个') : '') + '</strong>';
     displayedPlans.forEach((p, i) => {
       const route = p.reason === 'forced_loss' ? '再玩 ' + p.afterTurns + ' 轮，自然失败后领取' :
         p.afterTurns ? '再赢 ' + p.afterTurns + ' 轮，主动结算' : '立即结算';

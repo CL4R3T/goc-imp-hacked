@@ -8,7 +8,7 @@ const file = name => fs.readFileSync(rootPath(name), 'utf8');
 const fixture = file('tests/fixtures/game-page.html');
 const userscript = file('dist/goc-impossible-predictor.user.js');
 const event = {id:'first', label:'First', seed, seedVersion:1, probability:r.IMPOSSIBLE_THRESHOLD_PERCENT/32, source:'coin'};
-const waiting = [event, {...event,id:'second',label:'Second'}];
+const waiting = [event, {...event,id:'second',label:'Second',probability:event.probability/32}];
 const trophies = [3,4,5,6].map(level => ({id:'trophy'+level,chain:{level,settled:true,claimed:true}}));
 
 async function attach(page, events, balances = {}) {
@@ -119,6 +119,7 @@ async function attach(page, events, balances = {}) {
     await button('ranking','mega').click();
     const rows = panel.locator('.candidate');
     assert.ok(await rows.count() > 1 && await rows.count() <= 5);
+    assert.ok((await rows.allInnerTexts()).every(text => text.includes('First')));
     // The player explicitly chooses a lower ranked card. Only that event runs.
     const chosen = await rows.nth(1).locator('strong').innerText();
     await rows.nth(1).getByRole('button').click();
@@ -126,6 +127,9 @@ async function attach(page, events, balances = {}) {
     assert.equal(await page.evaluate(() => window.actionLog.filter(x=>x[0]==='claim').length),1);
     assert.ok((await panel.locator('.good').innerText()).includes(chosen.split('新卡 ')[1]));
     assert.ok(!(await rows.allInnerTexts()).some(text => text.includes('arrival')));
+    assert.ok((await rows.allInnerTexts()).every(text => text.includes('Second')));
+    await rows.first().getByRole('button').click();
+    await panel.getByText(/本批已完成，共领取 2 只/).waitFor();
     // A fresh batch after reload, with duplicate rewards funding a paid Roll.
     const cards = Object.fromEntries(require('../helpers/cards.cjs').map(card => [card.id,1]));
     await page.reload();

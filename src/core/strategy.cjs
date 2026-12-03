@@ -41,22 +41,20 @@ function rank(plans, config) {
   }).slice(0, 5);
 }
 
-function candidates(events, cards, counts, config) {
+function candidates(event, cards, counts, config) {
   const plans = [];
-  for (const event of events) {
-    if (event.chain) continue;
-    const result = predictor.predict({event, heldCards: cards});
-    for (const branch of result.branches) {
-      if (!r.isMinigameUnlocked(branch.game, counts)) continue;
-      for (const point of branch.stopOptions) {
-        plans.push({
-          id: event.id, label: event.label || event.id, timestamp: Number(event.timestamp) || 0,
-          seed: result.storedSeed, source: event.source, game: branch.game, reason: point.reason,
-          level: point.level, megas: point.megas, afterTurns: point.afterTurns,
-          cardId: point.card.id, cardName: point.card.name, isNew: point.card.isNew,
-          turns: branch.turns.slice(0, point.afterTurns),
-        });
-      }
+  if (!event || event.chain) return [];
+  const result = predictor.predict({event, heldCards: cards});
+  for (const branch of result.branches) {
+    if (!r.isMinigameUnlocked(branch.game, counts)) continue;
+    for (const point of branch.stopOptions) {
+      plans.push({
+        id: event.id, label: event.label || event.id, timestamp: Number(event.timestamp) || 0,
+        seed: result.storedSeed, source: event.source, game: branch.game, reason: point.reason,
+        level: point.level, megas: point.megas, afterTurns: point.afterTurns,
+        cardId: point.card.id, cardName: point.card.name, isNew: point.card.isNew,
+        turns: branch.turns.slice(0, point.afterTurns),
+      });
     }
   }
   return rank(plans, config);

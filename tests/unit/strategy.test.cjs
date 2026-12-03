@@ -21,8 +21,8 @@ assert.equal(rank(tie, settings({cardValue:0}))[0].id,'duplicated');
 assert.equal(rank(tie, settings({ranking:'mega'}))[0].id,'new');
 assert.equal(rank(Array.from({length:8}, (_, i) => make(i,'card'+i,i)), base).length, 5);
 const event = {id:'e', seed, seedVersion:1, probability:r.IMPOSSIBLE_THRESHOLD_PERCENT/32, source:'coin'};
-assert.ok(candidates([event], {}, {}, base).every(p => p.game === 'coin'));
-assert.deepEqual(candidates([{...event,chain:{claimed:true}}], {}, {}, base), []);
+assert.ok(candidates(event, {}, {}, base).every(p => p.game === 'coin'));
+assert.deepEqual(candidates({...event,chain:{claimed:true}}, {}, {}, base), []);
 
 const state = {source:'coin', seed, megas:200, available:r.WHEEL_SOURCES, unlocked:true, tokens:12};
 const choose = (changes, s = {}) => wheelPlan({...state,...s}, settings(changes));
