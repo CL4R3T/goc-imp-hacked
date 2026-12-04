@@ -146,6 +146,9 @@ async function attach(page, events, balances = {}) {
     assert.equal(await panel.locator('.game-summary').isVisible(),true);
     const rows = panel.locator('.candidate');
     assert.ok(await rows.count() > 1 && await rows.count() <= 5);
+    const cardsShown = await rows.locator('strong').allInnerTexts();
+    assert.ok(cardsShown.some(text => text.includes('新卡 Darts 5%')));
+    assert.ok(cardsShown.some(text => text.includes('新卡 全模式 1%')));
     assert.deepEqual(await panel.locator('.choose-summary > strong').allInnerTexts(),
       ['待开 2 只','可选方案 ' + await rows.count() + ' 个']);
     assert.equal(await panel.locator('.run-main.box').count(),0);
@@ -158,7 +161,7 @@ async function attach(page, events, balances = {}) {
     assert.equal(await detailsEvent.getAttribute('data-event-id'),'second');
     await panel.getByText(/等待选择下一只/).waitFor();
     assert.deepEqual(await page.evaluate(() => window.actionLog.filter(x=>x[0]==='start').map(x=>x[1])),['second']);
-    assert.match(await logEntries.first().innerText(),/^Second · 领取 .+ Mega/);
+    assert.match(await logEntries.first().innerText(),/^Second · 领取 .+ Mega .+ · 新卡 全模式 1%$/);
     assert.equal(await detailsEvent.getAttribute('data-event-id'),'first');
     assert.equal(await picker.inputValue(),'first');
     assert.ok(!(await rows.allInnerTexts()).some(text => text.includes('arrival')));

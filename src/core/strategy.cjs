@@ -52,7 +52,7 @@ function candidates(event, cards, counts, config) {
         id: event.id, label: event.label || event.id, timestamp: Number(event.timestamp) || 0,
         seed: result.storedSeed, source: event.source, game: branch.game, reason: point.reason,
         level: point.level, megas: point.megas, afterTurns: point.afterTurns,
-        cardId: point.card.id, cardName: point.card.name, isNew: point.card.isNew,
+        cardId: point.card.id, isNew: point.card.isNew,
         turns: branch.turns.slice(0, point.afterTurns),
       });
     }

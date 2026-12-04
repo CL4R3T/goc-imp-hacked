@@ -136,6 +136,11 @@ function openingLogHtml() {
   return html + '<ul class="opening-log-entries">' + entries.join('') + '</ul></section>';
 }
 
+function newCardLabel(cardId) {
+  const card = RULES.cardById(cardId);
+  return '新卡 ' + cardTargetName(card) + ' ' + card.percent + '%';
+}
+
 function runControls(state, event) {
   const s = strategySettings;
   displayedPlans = [];
@@ -164,7 +169,7 @@ function runControls(state, event) {
       const route = p.reason === 'forced_loss' ? '再玩 ' + p.afterTurns + ' 轮，自然失败后领取' :
         p.afterTurns ? '再赢 ' + p.afterTurns + ' 轮，主动结算' : '立即结算';
       html += '<div class="candidate"><div><strong>' + number(p.megas) + ' Mega · ' +
-        (p.isNew ? '新卡 ' + esc(p.cardName) : '无新卡') + '</strong>' +
+        (p.isNew ? esc(newCardLabel(p.cardId)) : '无新卡') + '</strong>' +
         (s.ranking === 'value' ? ' · ' + number(p.megas + (p.isNew ? s.cardValue : 0)) + ' 分' : '') +
         '<div class="tiny muted break">' + GAME_NAMES[p.game] + ' · ' + route +
         '</div></div><button data-run="' + i + '">执行此方案</button></div>';
@@ -213,7 +218,7 @@ async function runStrategy(selected, automaticIds = new Set()) {
       check();
       const currency = SOURCE_NAMES[result.source] || result.source;
       openingLog.push(truncateImpContent(String(label)) + ' · 领取 ' + number(plan.megas) + ' Mega ' + currency +
-        (plan.isNew ? ' · 新卡 ' + plan.cardName : '') +
+        (plan.isNew ? ' · ' + newCardLabel(plan.cardId) : '') +
         (result.tokenCost ? ' · 消耗 ' + result.tokenCost + ' Token' : ''));
       // The claim closed our own event. Keep the panel open for the receipt or next choice.
       lastVisibleEventId = null;
