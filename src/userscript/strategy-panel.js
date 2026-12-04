@@ -80,18 +80,20 @@ function strategyView(state) {
   const s = strategySettings;
   let html = strategyGroup('结算策略', 'ranking', [['value','折算价值'], ['card','新卡优先'], ['mega','Mega 数优先']]);
   if (s.ranking === 'value') html += numericSetting('每张新卡折合', 'cardValue', s.cardValue, 'Mega');
-  html += strategyGroup('转盘策略', 'wheel', [['target','指定币种'], ['weighted','按权重选择']]);
+  html += strategyGroup('转盘策略', 'wheel', [['target','指定币种'], ['weighted','按权重选择'], ['none','不进行转盘']]);
   if (s.wheel === 'target') {
     html += '<label class="setting-line">目标币种 <select data-pref="target"' + (running ? ' disabled' : '') + '>' +
       RULES.WHEEL_SOURCES.map(id => '<option value="' + id + '"' + (id === s.target ? ' selected' : '') + '>' + SOURCE_NAMES[id] + '</option>').join('') + '</select></label>';
-  } else {
+  } else if (s.wheel === 'weighted') {
     html += '<details data-weights><summary>币种权重与 Token 成本</summary>' +
       numericSetting('每个 Token 成本', 'tokenCost', s.tokenCost, 'Mega') + '<div class="weights">' +
       RULES.WHEEL_SOURCES.map(id => numericSetting(SOURCE_NAMES[id], 'weight-' + id, s.weights[id])).join('') + '</div></details>';
   }
-  html += numericSetting('Token 保留下限', 'reserve', s.reserve, 'Token', '1');
-  if (Number.isFinite(state?.tokens)) html += '<div class="muted tiny">当前余额 ' + state.tokens +
-    ' · 可花 ' + Math.max(0, state.tokens - s.reserve) + ' · 按实际开卡后余额判断</div>';
+  if (s.wheel !== 'none') {
+    html += numericSetting('Token 保留下限', 'reserve', s.reserve, 'Token', '1');
+    if (Number.isFinite(state?.tokens)) html += '<div class="muted tiny">当前余额 ' + state.tokens +
+      ' · 可花 ' + Math.max(0, state.tokens - s.reserve) + ' · 按实际开卡后余额判断</div>';
+  }
   if (storageNotice) html += '<div class="warn">' + esc(storageNotice) + '</div>';
   return html;
 }

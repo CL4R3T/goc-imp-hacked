@@ -10,7 +10,7 @@ function settings(input = {}) {
     mode: choice(input.mode, ['manual', 'auto', 'choose']),
     ranking: choice(input.ranking, ['value', 'card', 'mega']),
     cardValue: number(input.cardValue, 100),
-    wheel: choice(input.wheel, ['weighted', 'target']),
+    wheel: choice(input.wheel, ['weighted', 'target', 'none']),
     target: choice(input.target, r.WHEEL_SOURCES),
     reserve: Math.floor(number(input.reserve, 0)),
     tokenCost: number(input.tokenCost, 1),
@@ -63,6 +63,7 @@ function candidates(event, cards, counts, config) {
 function wheelPlan({source, seed, megas, available, unlocked, tokens}, config) {
   const direct = {source, spin: false, cost: 0, removedSources: [],
     value: megas * config.weights[source], reason: '直接领取'};
+  if (config.wheel === 'none') return direct;
   if (tokens < config.reserve) return {...direct, reason: '余额低于 Token 下限'};
   if (config.wheel === 'target' && config.target === source) return {...direct, reason: '原币种即目标'};
   if (!unlocked || !available.length) return {...direct, reason: '转盘未解锁或没有可用扇区'};
