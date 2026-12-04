@@ -164,11 +164,14 @@ function configFor(state,event,counts){
   if(available)config.availableSources=available;
   return config;
 }
+function cardTargetName(card){
+  const source=card.targetSource||card.source;
+  return source==='global'?'全模式':SOURCE_NAMES[source]||source;
+}
 function newCardHtml(card,complete){
   if(card.status==='available'||card.status==='already_new'){
     const cards=card.cards.map(item=>{
-      const source=item.targetSource||item.source;
-      const target=source==='global'?'全模式':SOURCE_NAMES[source]||source;
+      const target=cardTargetName(item);
       return '<div class="new-card" data-card="'+esc(item.id)+'"><div class="tiny good">'+esc(target)+' 加速 +'+esc(item.percent)+'%</div><div class="tiny">最高 <strong class="amber mono">'+number(item.maxMegas)+'</strong> Mega</div><div class="tiny muted">'+esc(item.operation)+'</div></div>';
     }).join('');
     return (card.status==='already_new'?'<span class="good">已获新卡</span>':'')+(!complete?'<div class="tiny amber">（仅模拟范围内）</div>':'')+cards;

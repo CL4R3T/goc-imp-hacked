@@ -146,6 +146,9 @@ async function attach(page, events, balances = {}) {
     assert.equal(await panel.locator('.game-summary').isVisible(),true);
     const rows = panel.locator('.candidate');
     assert.ok(await rows.count() > 1 && await rows.count() <= 5);
+    const cardsShown = await rows.locator('strong').allInnerTexts();
+    assert.ok(cardsShown.some(text => text.includes('新卡 Darts 5%')));
+    assert.ok(cardsShown.some(text => text.includes('新卡 全模式 1%')));
     assert.deepEqual(await panel.locator('.choose-summary > strong').allInnerTexts(),
       ['待开 2 只','可选方案 ' + await rows.count() + ' 个']);
     assert.equal(await panel.locator('.run-main.box').count(),0);
@@ -158,7 +161,7 @@ async function attach(page, events, balances = {}) {
     assert.equal(await detailsEvent.getAttribute('data-event-id'),'second');
     await panel.getByText(/等待选择下一只/).waitFor();
     assert.deepEqual(await page.evaluate(() => window.actionLog.filter(x=>x[0]==='start').map(x=>x[1])),['second']);
-    assert.match(await logEntries.first().innerText(),/^Second · 领取 .+ Mega/);
+    assert.match(await logEntries.first().innerText(),/^Second · 领取 .+ Mega .+ · 新卡 全模式 1%$/);
     assert.equal(await detailsEvent.getAttribute('data-event-id'),'first');
     assert.equal(await picker.inputValue(),'first');
     assert.ok(!(await rows.allInnerTexts()).some(text => text.includes('arrival')));
@@ -220,10 +223,13 @@ async function attach(page, events, balances = {}) {
     // route for an identical second event under the new-card-first preference.
     await page.reload();
     const twins = waiting.map(e => ({...e,probability:event.probability,seed:r.encodeSeed(3)}));
-    await attach(page,[...twins,...trophies]);
+    await attach(page,[...twins,...trophies],{tokens:12});
     await open();
     await strategyTab.click();
     await button('ranking','card').click();
+    await button('wheel','none').click();
+    assert.equal(await pref('reserve').count(),0);
+    assert.equal(await pref('target').count(),0);
     await predictionTab.click();
     await panel.getByRole('button',{name:'开始自动处理'}).click();
     await panel.getByText(/本批已完成，共领取 2 只/).waitFor();
@@ -231,6 +237,8 @@ async function attach(page, events, balances = {}) {
     assert.deepEqual(twinsLog.slice(0,4).map(x=>x[0]),['start','flip','card','claim']);
     assert.deepEqual(twinsLog.filter(x=>x[0]==='claim').map(x=>x[1]),[true,true]);
     assert.equal(twinsLog.filter(x=>x[0]==='spin').length,0);
+    assert.ok(twinsLog.filter(x=>x[0]==='claim').every(x => x[2]==='coin'));
+    assert.equal(await page.evaluate(() => window.game.impossibleSpinCurrency),12);
     // Return control to the player between two actions.
     await page.evaluate(() => {
       const original=window.game.startImpossibleChain;
@@ -249,6 +257,9 @@ async function attach(page, events, balances = {}) {
     await attach(page,room);
     await page.evaluate(()=>{document.scripts[0].src='/assets/index-unknown.js';});
     await open();
+    await strategyTab.click();
+    assert.equal(await button('wheel','none').getAttribute('aria-pressed'),'true');
+    await predictionTab.click();
     await button('mode','auto').click();
     await panel.getByText(/执行需要已核对/).waitFor();
     assert.equal(await panel.locator('[data-run]').count(),0);

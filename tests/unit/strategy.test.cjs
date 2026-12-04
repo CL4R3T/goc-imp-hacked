@@ -32,6 +32,8 @@ assert.equal(choose({wheel:'target',target:'dart',reserve:12}).spin, false);
 assert.equal(choose({wheel:'target',target:'lottery',reserve:12}).spin, true); // Free at floor
 assert.equal(choose({wheel:'target',target:'lottery',reserve:13}).spin, false); // Even free is forbidden
 assert.equal(choose({wheel:'target',target:'dart',reserve:11}).cost, 1);
+assert.deepEqual(choose({wheel:'none',target:'dart',weights:{dart:10},tokenCost:0}),
+  {source:'coin',spin:false,cost:0,removedSources:[],value:200,reason:'直接领取'});
 assert.equal(choose({wheel:'target',target:'dart'}, {unlocked:false}).spin, false);
 assert.equal(choose({wheel:'target',target:'dart'}, {available:['coin']}).spin, false);
 assert.equal(choose({weights:{dart:1.25},tokenCost:50}).spin, false); // Direct wins ties
