@@ -150,7 +150,7 @@ async function attach(page,initial){
     assert.match(await panel.locator('[data-game="deal"]').innerText(),/870.*再玩 5 轮后结算/s);
     assert.match(await panel.locator('.outcome').innerText(),/第 7 轮失败/);
     // Verified v0.31 builds run directly. Earlier builds have different card pools.
-    for(const build of ['index-BljK5PRK.js','index-C0JM9mVX.js','index-D3Hxht5Z.js','index-e-AVHZ57.js']){
+    for(const build of ['index-BljK5PRK.js','index-C0JM9mVX.js','index-D3Hxht5Z.js','index-e-AVHZ57.js','index-CfeMp2wh.js']){
       await page.evaluate(build=>{document.scripts[0].src='/assets/'+build;window.__GOC_IMPOSSIBLE_PREDICTOR_V1__.refresh();},build);
       assert.equal(await panel.locator('[data-game]').count(),1);
       assert.equal(await panel.locator('[data-control="allow"]').count(),0);

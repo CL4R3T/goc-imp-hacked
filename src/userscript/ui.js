@@ -238,7 +238,7 @@ function render(state,event,events,result,config,counts,error){
   const checklistScroll=body.querySelector('.imp-checklist')?.scrollTop||0;
   const logScroll=body.querySelector('.opening-log-entries')?.scrollTop||0;
   if(shadow.activeElement?.matches('textarea'))return;
-  let html=strategyGroup('决策模式','mode',[['manual','默认模式（手动）'],['choose','亲自决定'],['auto','帮我决定']]);
+  let html=strategyGroup('决策模式','mode',[['manual','手动模式'],['choose','决策模式'],['auto','自动模式']]);
   if(mode!=='auto')html+=impPicker(event,events);
   html+=runControls(state,event);
   if(mode==='choose')html+='<details class="prediction-details" data-prediction-details'+(detailsOpen?' open':'')+'><summary>预测详情</summary>';

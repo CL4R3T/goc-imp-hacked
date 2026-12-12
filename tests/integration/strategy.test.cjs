@@ -106,7 +106,7 @@ async function attach(page, events, balances = {}) {
     assert.equal(await panel.locator('.body > :first-child > legend').innerText(),'决策模式');
     assert.equal(await button('mode','manual').getAttribute('aria-pressed'),'true');
     await button('mode','choose').click();
-    assert.equal(await panel.locator('.run-main .run-title').innerText(),'亲自决定');
+    assert.equal(await panel.locator('.run-main .run-title').innerText(),'决策模式');
     assert.match(await openingLog.innerText(),/暂无开启记录/);
     await strategyTab.click();
     assert.equal(await panel.locator('[data-setting="mode"]').count(),0);
@@ -177,7 +177,7 @@ async function attach(page, events, balances = {}) {
     await open();
     await button('mode','auto').click();
     assert.deepEqual(await page.evaluate(() => window.actionLog),[]);
-    assert.equal(await panel.locator('.run-main .run-title').innerText(),'帮我决定');
+    assert.equal(await panel.locator('.run-main .run-title').innerText(),'自动模式');
     assert.equal(await panel.locator('.run-main.box').count(),0);
     assert.equal(await details.count(),0);
     assert.equal(await picker.count(),0);

@@ -147,7 +147,7 @@ function runControls(state, event) {
   const s = strategySettings;
   displayedPlans = [];
   if (s.mode === 'manual') return '';
-  const title = s.mode === 'auto' ? '帮我决定' : '亲自决定';
+  const title = s.mode === 'auto' ? '自动模式' : '决策模式';
   let html = '<section class="run-main" aria-label="运行策略">' +
     '<strong class="run-title">' + title + '</strong><div aria-live="polite">';
   if (strategyStatus) html += '<div>' + esc(strategyStatus) + '</div>';
