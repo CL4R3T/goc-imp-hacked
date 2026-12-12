@@ -2,7 +2,7 @@
 
 通过事件 seed 预测 Impossible 结果的油猴面板。
 
-当前脚本 **v1.2.1** 适配游戏最新版本 **v0.31.7**（截止2026/12/12）支持12种游戏模式，215 张卡牌收藏。v0.31.0之前的游戏版本不保证准确性。[v0.31.0 规则变化](docs/v0.31.0-adaptation.md)
+当前脚本 **v1.2.2** 适配游戏最新版本 **v0.31.7**（截止2026/12/12）支持12种游戏模式，215 张卡牌收藏。v0.31.0之前的游戏版本不保证准确性。[v0.31.0 规则变化](docs/v0.31.0-adaptation.md)
 
 **安装脚本**：如果你已安装Tampermonkey，可以通过直接左键点击[最新发布版](https://github.com/CL4R3T/goc-imp-hacked/releases/latest/download/goc-impossible-predictor.user.js)直接安装；或是复制该链接，在Tampermonkey插件“管理面板”-“实用工具”-“从URL安装”中粘贴并安装。
 
