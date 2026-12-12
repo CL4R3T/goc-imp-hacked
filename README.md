@@ -2,7 +2,7 @@
 
 通过事件 seed 预测 Impossible 结果的油猴面板。
 
-当前脚本 **v1.2.1** 适配游戏最新版本 **v0.31.6**（截止2026/12/09）支持12种游戏模式，215 张卡牌收藏。v0.31.0之前的游戏版本不保证准确性。[v0.31.0 规则变化](docs/v0.31.0-adaptation.md)
+当前脚本 **v1.2.1** 适配游戏最新版本 **v0.31.7**（截止2026/12/12）支持12种游戏模式，215 张卡牌收藏。v0.31.0之前的游戏版本不保证准确性。[v0.31.0 规则变化](docs/v0.31.0-adaptation.md)
 
 **安装脚本**：如果你已安装Tampermonkey，可以通过直接左键点击[最新发布版](https://github.com/CL4R3T/goc-imp-hacked/releases/latest/download/goc-impossible-predictor.user.js)直接安装；或是复制该链接，在Tampermonkey插件“管理面板”-“实用工具”-“从URL安装”中粘贴并安装。
 
@@ -83,7 +83,7 @@ npx playwright install chromium
 | `npm test` | 验证规则、预测结果、摘要及转盘最少关闭组合 |
 | `npm run test:browser` | 验证面板交互、状态更新和只读行为 |
 | `npm run check` | 构建并运行全部测试 |
-| `npm run verify:game` | 默认从 `artifacts/index-e-AVHZ57.js` 提取规则，对照验证 1,000 个种子。也可传入已核对的 v0.31.0 或 v0.31.1 主包，需安装开发依赖 |
+| `npm run verify:game` | 默认从 `artifacts/index-CfeMp2wh.js` 提取规则，对照验证 1,000 个种子。也可传入已核对的 v0.31.0、v0.31.1、v0.31.2 或 v0.31.6 主包，需安装开发依赖 |
 | `npm run audit:game -- "新版主包路径"` | 自动匹配新版规则、依赖、调用及可识别写入路径，生成分项报告；无需维护新版变量名，需安装开发依赖 |
 | `npm run test:audit` | 验证自动匹配、变化拦截、未知输入和报告；不需要浏览器 |
 

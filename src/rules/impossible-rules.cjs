@@ -1,8 +1,8 @@
 // Impossible prediction rules.
 "use strict";
 
-// Verified against v0.31.0 through v0.31.2 and v0.31.6. Earlier builds use different card pools and wheel sources.
-const SUPPORTED_BUILDS = Object.freeze(['index-e-AVHZ57.js', 'index-D3Hxht5Z.js', 'index-C0JM9mVX.js', 'index-BljK5PRK.js']);
+// Verified against v0.31.0 through v0.31.2 and v0.31.6 through v0.31.7. Earlier builds use different card pools and wheel sources.
+const SUPPORTED_BUILDS = Object.freeze(['index-CfeMp2wh.js', 'index-e-AVHZ57.js', 'index-D3Hxht5Z.js', 'index-C0JM9mVX.js', 'index-BljK5PRK.js']);
 
 const b1 = {
   "coin": {
