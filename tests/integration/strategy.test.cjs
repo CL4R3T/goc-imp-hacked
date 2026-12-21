@@ -252,6 +252,43 @@ async function attach(page, events, balances = {}) {
     await panel.locator('[data-setting="mode"][value="manual"][aria-pressed="true"]').waitFor();
     await page.waitForTimeout(200);
     assert.equal(await page.evaluate(()=>window.actionLog.at(-1)[0]),'start');
+    // The zero filter can preview an off-page card without starting a chain.
+    await page.reload();
+    const zero = {...event, id:'zero',label:'Zero <test>',probability:r.IMPOSSIBLE_THRESHOLD_PERCENT,seed:r.encodeSeed(149)};
+    await attach(page, [zero, {...zero,id:'third',seed:r.encodeSeed(3626)},
+      {...zero,id:'ordinary',seed:r.encodeSeed(1)}, {...zero,id:'started',chain:{level:0}},
+      {...zero,id:'higher',probability:zero.probability/2}, ...trophies]);
+    await open();
+    await panel.locator('[data-page="zero"]').click();
+    const zeroRows = panel.locator('[data-zero-id]');
+    assert.equal(await zeroRows.count(),2);
+    assert.match(await zeroRows.first().locator('summary').innerText(),/Zero <test>.*\s+1\//);
+    await zeroRows.first().locator('summary').click();
+    const info = await zeroRows.first().innerText();
+    for (const part of ['Coins','第 2 轮自然失败','策略首选','最高 Mega','新卡']) assert.ok(info.includes(part), info);
+    assert.match(await zeroRows.last().textContent(),/第 3 轮自然失败/);
+    assert.equal(await panel.locator('[data-run]').count(),0);
+    await page.evaluate(() => {
+      window.addEventListener('goc-open-impossible', () => {
+        const provider = document.querySelector('#root').__reactContainer$fixture.child;
+        provider.child = {memoizedProps:{event:window.game.impossibleEvents[1],
+          onToggleTurn(){}, registerNode(){}, onOpen(event){
+            window.actionLog.push(['preview',event.id]);
+            provider.child.child = {memoizedProps:{event,onStart(){},onDismiss(){}}};
+          }}};
+      }, {once:true});
+    });
+    await zeroRows.first().locator('button').click();
+    await panel.locator('.launcher').waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.actionLog),[['preview','zero']]);
+    await open();
+    assert.equal(await zeroRows.first().locator('button').isDisabled(),true);
+    await page.evaluate(() => {
+      window.game.impossibleEvents[0].chain={level:0};
+      window.__GOC_IMPOSSIBLE_PREDICTOR_V1__.refresh();
+    });
+    assert.equal(await zeroRows.count(),1);
+    assert.equal(await zeroRows.first().getAttribute('data-zero-id'),'third');
     // Unsupported builds cannot trigger actions even with a saved automatic mode.
     await page.reload();
     await attach(page,room);
@@ -261,9 +298,12 @@ async function attach(page, events, balances = {}) {
     assert.equal(await button('wheel','none').getAttribute('aria-pressed'),'true');
     await predictionTab.click();
     await button('mode','auto').click();
-    await panel.getByText(/执行需要已核对/).waitFor();
+    await panel.getByText(/当前游戏版本不支持自动化 Imp/).waitFor();
     assert.equal(await panel.locator('[data-run]').count(),0);
     assert.deepEqual(await page.evaluate(()=>window.actionLog),[]);
+    await panel.locator('[data-page="zero"]').click();
+    assert.match(await panel.locator('.body').innerText(),/游戏版本未核对/);
+    assert.equal(await panel.locator('[data-action="zero-preview"]').count(),0);
     assert.deepEqual(errors,[]);
     console.log('Strategy browser tests passed: persistence, Imp selection, synchronized details, batch checklist, paid Roll, reserve and interruption.');
   } finally {

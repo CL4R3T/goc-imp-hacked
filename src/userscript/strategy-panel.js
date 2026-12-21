@@ -143,6 +143,11 @@ function newCardLabel(cardId) {
   return '新卡 ' + cardTargetName(card) + ' ' + card.percent + '%';
 }
 
+function planRoute(p) {
+  return p.reason === 'forced_loss' ? '再玩 ' + p.afterTurns + ' 轮，自然失败后领取' :
+    p.afterTurns ? '再赢 ' + p.afterTurns + ' 轮，主动结算' : '立即结算';
+}
+
 function runControls(state, event) {
   const s = strategySettings;
   displayedPlans = [];
@@ -168,8 +173,7 @@ function runControls(state, event) {
     html += '<div class="choose-summary"><strong>待开 ' + waiting + ' 只</strong>' +
       '<strong>可选方案 ' + plans.length + ' 个</strong></div>';
     displayedPlans.forEach((p, i) => {
-      const route = p.reason === 'forced_loss' ? '再玩 ' + p.afterTurns + ' 轮，自然失败后领取' :
-        p.afterTurns ? '再赢 ' + p.afterTurns + ' 轮，主动结算' : '立即结算';
+      const route = planRoute(p);
       html += '<div class="candidate"><div><strong>' + number(p.megas) + ' Mega · ' +
         (p.isNew ? esc(newCardLabel(p.cardId)) : '无新卡') + '</strong>' +
         (s.ranking === 'value' ? ' · ' + number(p.megas + (p.isNew ? s.cardValue : 0)) + ' 分' : '') +
