@@ -43,7 +43,18 @@ fieldset{border:0;margin:0 0 9px;padding:0;min-width:0}legend{font-weight:650;ma
 .imp-probability{white-space:nowrap}.run-main [data-run="auto"]{margin-top:8px;padding:7px 12px;background:#ffd36d;border-color:#ffd36d;color:#211a0b;font-weight:650}
 .opening-log-entries{list-style:none;padding:0;margin:6px 0 0;max-height:160px;overflow:auto;overflow-wrap:anywhere}
 .opening-log-entries li{padding:4px 0}.opening-log-entries li+li{border-top:1px solid #303747}
-</style><button class="launcher" data-action="open" title="打开 Impossible 面板">Imp 预测</button><section class="panel" hidden><header><strong>Impossible</strong><button data-page="prediction" aria-pressed="true">预测</button><button data-page="strategy" aria-pressed="false">策略</button><button data-action="refresh" title="刷新读取">↻</button><button data-action="collapse" title="关闭面板">×</button></header><div class="body" hidden><div class="status">正在连接游戏状态…</div></div></section>`;
+
+header{flex-wrap:wrap}header button{white-space:nowrap}
+@media(max-width:450px){header{gap:4px;padding:9px 7px}header button{padding:3px 5px}}
+.zero-row{padding:10px 0;border-bottom:1px solid #303747}
+.zero-row summary{display:flex;align-items:center;gap:8px}
+.zero-row summary::before{content:"▸";color:#ffd36d}
+.zero-row[open] summary::before{content:"▾"}
+.zero-row .imp-content{flex:1}
+.zero-row[open] .imp-content{white-space:normal;overflow-wrap:anywhere}
+.zero-row .box{line-height:1.7}
+.zero-row button{margin-top:8px}
+</style><button class="launcher" data-action="open" title="打开 Impossible 面板">Imp 预测</button><section class="panel" hidden><header><strong>Impossible</strong><button data-page="prediction" aria-pressed="true">预测</button><button data-page="strategy" aria-pressed="false">策略</button><button data-page="zero" aria-pressed="false">筛选0Mega</button><button data-action="refresh" title="刷新读取">↻</button><button data-action="collapse" title="关闭面板">×</button></header><div class="body" hidden><div class="status">正在连接游戏状态…</div></div></section>`;
 document.documentElement.appendChild(host);
 const body=shadow.querySelector('.body');
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -55,7 +66,7 @@ function findBuild(){
   return scripts.map(s=>{try{return new URL(s,location.href).pathname.split('/').at(-1);}catch{return '';}}).find(s=>/^index-[\w-]+\.js$/.test(s))||null;
 }
 function isContext(value){return value && Array.isArray(value.impossibleEvents) && typeof value.impossibleCards==='object';}
-function findLive(){
+function findLive(room=null){
   const anchors=[document.getElementById('root'),...document.querySelectorAll('#root > *,body > #root > *')].filter(Boolean);
   let first=null;
   for(const element of anchors){
@@ -72,6 +83,11 @@ function findLive(){
     if(!fiber||seen.has(fiber))continue;
     seen.add(fiber);
     const props=fiber.memoizedProps;
+    // Room cards share a preview callback, including in paginated layouts.
+    if(room && props?.event?.id && typeof props.onOpen==='function' &&
+        typeof props.onToggleTurn==='function' && typeof props.registerNode==='function'){
+      room.open=props.onOpen;
+    }
     if(isContext(props?.value))value=props.value;
     let dep=fiber.dependencies?.firstContext;
     for(let count=0;dep&&count<30;count++,dep=dep.next){if(isContext(dep.memoizedValue))value ||= dep.memoizedValue;}
@@ -282,6 +298,10 @@ function refresh(force=false){
     batchIds&&strategySettings.mode==='choose'?'等待选择':'Imp 预测';
   if(collapsed)return;
   snapshot=state;
+  if(panelPage==='zero'){
+    renderZeroMega(live,force);
+    return;
+  }
   if(panelPage==='strategy'){
     const signature=JSON.stringify([panelPage,state?.tokens,Boolean(running)]);
     if(!force&&(signature===lastSignature||shadow.activeElement?.matches('[data-pref]')))return;
@@ -396,6 +416,7 @@ shadow.addEventListener('click',event=>{
   }
   const button=event.target.closest('[data-action]');if(!button)return;
   const action=button.dataset.action;
+  if(action==='zero-preview'){void previewZeroMega(button.dataset.id,Number(button.dataset.seed));return;}
   if(action==='open'){setPanelOpen(true);return;}
   if(action==='collapse'){setPanelOpen(false);return;}
   if(action==='refresh'){lastSignature='';refresh(true);}

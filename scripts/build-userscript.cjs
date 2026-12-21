@@ -15,7 +15,7 @@ const summary=browserModule('src/core/prediction-summary.cjs');
 const strategy=browserModule('src/core/strategy.cjs')
   .replace("require('./predict-event.cjs')",'PREDICTOR')
   .replace("require('./prediction-summary.cjs')",'SUMMARY');
-const strategyPanel=read('src/userscript/strategy-panel.js');
+const strategyPanel=read('src/userscript/strategy-panel.js')+'\n'+read('src/userscript/zero-mega.js');
 const runner=read('src/userscript/strategy-runner.js');
 const ui=read('src/userscript/ui.js');
 const header=`// ==UserScript==
